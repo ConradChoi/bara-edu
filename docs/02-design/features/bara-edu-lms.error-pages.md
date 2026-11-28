@@ -16,7 +16,7 @@
 | `app/error.tsx`, `app/not-found.tsx`, `app/global-error.tsx` | 없음 | Next 기본 영문 화면 노출. 홈/전화 등 다음 행동이 없다 |
 | `proxy.ts` 47-52행 (보호 경로 + API 연결 불가) | 평문 503 `서비스에 일시적으로 연결할 수 없어요.` | 스타일/버튼 없는 흰 화면. 시니어가 빠져나갈 길이 없다 |
 | `lib/db/api.ts` | 네트워크 오류 -> `status 503 / code 'unavailable'`, 10초 타임아웃 | 각 화면이 개별 처리. 표현이 화면마다 달라질 위험 |
-| `app/layout.tsx` | `<html>` + Pretendard CDN + inline style만 있음(헤더/푸터 없음) | 루트 not-found/global-error는 헤더·푸터가 없다. 직접 그려야 한다 |
+| `app/layout.tsx` | `<html>` + Pretendard(당시 CDN, 2026-11-28부터 자체 호스팅 `app/fonts/pretendard/`) + inline style만 있음(헤더/푸터 없음) | 루트 not-found/global-error는 헤더·푸터가 없다. 직접 그려야 한다 |
 | 헤더/푸터 | 그룹 레이아웃(`(public)`, `(user)`)이 각각 렌더링 | 그룹 밖에서 터진 오류에는 헤더·푸터가 안 붙는다 |
 
 범위: 4개 화면(404 / 렌더링 예외 / 루트 실패 / 503). 로그인 폼 내부 에러, 폼 필드 검증, 시험 제출 실패 토스트 등 **화면 안의 부분 오류**는 기존 정의를 따르며 이 문서 범위가 아니다(단 4.6 공통 컴포넌트 재사용 지침은 있음).

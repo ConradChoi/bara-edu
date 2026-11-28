@@ -88,6 +88,8 @@
 | 11-28 23:xx | GitHub·Amplify 앱 | 배포 | main `997396e`(fix/home-gate 합침: 푸터 호스팅서비스 제공자·공정위 사업자정보 확인 링크, 홈 섹션·푸터 조회 실패 시 섹션 단위 대체, 이전 안내 팝업 조기 종료(대표 결정)). QA Go·개인정보 Go. Amplify #99 SUCCEED. 홈·강좌·로그인 200, 404 화면까지 새 푸터 노출, 팝업 미노출 확인. API·DB 변경 없음
 | 11-28 23:3x | Amplify 앱 환경 변수 (bara-edu 앱) | 변경 | 대표 승인. 안 쓰는 `NEXT_PUBLIC_OPEN_DATE` 삭제(코드 참조 0건). 남은 앱 변수 2개(IS_OPEN·SITE_NAME) 값 그대로 확인, IS_OPEN=true. 브랜치 변수 BARA_API_URL 그대로. 되돌리기: 콘솔에서 변수 재추가 |
 | 11-28 23:4x | GitHub·Amplify 앱 | 배포 | main `64d107b`(fix/home-text-cleanup 합침: 헤더 메뉴 15px·360px 미만 14px, 진단 배너 16/15px, 옛 오픈 날짜 설정 정리). QA Go(재검토). Amplify #102 SUCCEED. 운영 측정: 320·360·768·1440px 헤더 한 줄·가로 스크롤 0, 배너 설명 16px. API·DB 변경 없음 |
+| 11-29 0x:xx | GitHub·Amplify 앱 | 배포 | main `62fe3d7`(feat/self-host-font 합침: Pretendard 분할판 자체 호스팅, jsDelivr 요청 제거). QA Go. Amplify #105 SUCCEED. 운영 측정: 외부 호스트 0, 첫 방문 전송량 2,012KB → 홈 284·강좌 208·상세 250·로그인 206KB, 글꼴 1년 캐시. 측정 중 홈 배너 설명 대비 4.47:1 발견(이전 측정 때 팝업에 가려 있었음). API·DB 변경 없음 |
+| 11-29 07:xx | GitHub·Amplify 앱 | 배포 | main `79987b0`(fix/banner-contrast 합침: 홈 진단 배너 설명 n-6 → n-7, 7.45:1). QA Go. Amplify #106 SUCCEED. Lighthouse(모바일): 홈 성능 92·접근성 100·LCP 2.0s / 강좌 96·100·2.6s / 상세 99·100·2.1s, 권장사항·SEO 모두 100. API·DB 변경 없음 |
 
 ## 같은 날 함께 정리한 것
 
