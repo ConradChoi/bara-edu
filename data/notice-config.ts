@@ -42,6 +42,8 @@ export interface NoticeConfig {
 
 export const defaultNoticeConfig: NoticeConfig = {
   // 이관 완료·안정화 안내(대표 요청, 2026-11-29). 12월 5일(토)까지 노출 → 12-06 00:00 KST부터 자동으로 숨김.
+  // 문의는 평일 낮에만 받으므로 처리 속도("바로")는 약속하지 않는다(QA M-1).
+  // 12-06 이후 enabled:false로 정리(닫힌 dialog가 HTML에 남음, QA m-5). 홈을 ComingSoon으로 롤백할 때도 끈다(QA m-4).
   // 이전 공지(v4, 이전 작업 예고)와 내용이 달라 id를 바꿨다 — 그때 '오늘 하루 보지 않기'를 누른 방문자에게도 다시 뜬다.
   id: 'notice-2026-migration-stabilization-v1',
   enabled: true,
@@ -49,10 +51,10 @@ export const defaultNoticeConfig: NoticeConfig = {
   badge: '공지사항',
   title: '시스템 이전 완료 및 안정화 안내',
   content:
-    '더 안정적인 서비스를 위한 시스템 이전 작업을 마쳤습니다. 지금은 안정화 기간으로, 이용 중 불편이 생기면 바로 확인해 고쳐 드릴게요.',
+    '더 안정적인 서비스를 위한 시스템 이전 작업을 마쳤습니다. 지금은 안정화 기간으로, 이용 중 불편을 알려 주시면 확인해 도와 드릴게요.',
   items: [
     '안정화 기간: 2026년 12월 5일(토)까지',
-    '로그인이 안 되거나 화면이 이상하면 새로고침한 뒤 다시 로그인해 주세요.',
+    '화면이 이상하면 새로고침해 주시고, 로그인이 풀렸다면 다시 로그인해 주세요.',
     '그래도 문제가 있으면 아래 연락처로 알려 주세요.',
   ],
   footer: `문의: ${siteConfig.phone}\n${siteConfig.supportHours}`,
