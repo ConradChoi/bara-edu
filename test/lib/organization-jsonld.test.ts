@@ -52,11 +52,12 @@ test('공유 카드 설명: 줄바꿈을 한 칸으로, 100자 넘으면 …로 
   expect(shareDescription('가'.repeat(100))).toBe('가'.repeat(100));
 });
 
+// 범위: app 아래 .ts/.tsx(루트 layout 제외, 중첩 layout 포함). lib 헬퍼가 openGraph를 돌려주는 경우는 못 잡으니 그런 헬퍼를 만들지 말 것.
 test('하위 페이지는 openGraph를 정의하지 않는다(정의하면 공통 og 이미지가 빠짐)', async () => {
   const appDir = join(process.cwd(), 'app');
   const files = (readdirSync(appDir, { recursive: true }) as string[])
-    .filter((f) => f.endsWith('.tsx') && f !== 'layout.tsx');
+    .filter((f) => /\.tsx?$/.test(f) && f !== 'layout.tsx');
   expect(files.length).toBeGreaterThan(10);
-  const offenders = files.filter((f) => /openGraph\s*:/.test(readFileSync(join(appDir, f), 'utf8')));
+  const offenders = files.filter((f) => /['"]?openGraph['"]?\s*:/.test(readFileSync(join(appDir, f), 'utf8')));
   expect(offenders).toEqual([]);
 });

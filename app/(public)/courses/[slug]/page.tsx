@@ -31,7 +31,8 @@ export async function generateMetadata({
   // 여기서 openGraph를 정의하면 공통 이미지(app/opengraph-image.png)가 빠지므로 정의하지 않는다.
   return {
     title: `${course.title} | 바라 평생교육원`,
-    description: shareDescription(course.description),
+    // 설명이 비면 undefined → 레이아웃의 사이트 설명으로 돌아간다.
+    description: shareDescription(course.description) || undefined,
   };
 }
 
