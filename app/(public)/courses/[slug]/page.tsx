@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { shareDescription } from '@/lib/seo/open-graph';
 import Badge from '@/components/courses/Badge';
 import PaymentGuide from '@/components/enrollment/PaymentGuide';
 import { formatDateRangeDisplay } from '@/lib/kst';
@@ -25,7 +26,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const course = await getCourseBySlug(slug);
-  return { title: course ? `${course.title} | 바라 평생교육원` : '강좌를 찾을 수 없어요 | 바라 평생교육원' };
+  if (!course) return { title: '강좌를 찾을 수 없어요 | 바라 평생교육원' };
+  // 공유 카드(og:title·og:description)는 Next가 이 title·description으로 채운다(QA M1, 2026-11-29).
+  // 여기서 openGraph를 정의하면 공통 이미지(app/opengraph-image.png)가 빠지므로 정의하지 않는다.
+  return {
+    title: `${course.title} | 바라 평생교육원`,
+    // 설명이 비면 undefined → 레이아웃의 사이트 설명으로 돌아간다.
+    description: shareDescription(course.description) || undefined,
+  };
 }
 
 export default async function CourseDetailPage({
