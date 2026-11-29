@@ -219,6 +219,8 @@ export interface LegalDocument {
 
 export interface SiteConfig {
   name: string;
+  url: string;
+  description: string;
   operator: string;
   representative: string;
   businessRegistrationNumber: string;

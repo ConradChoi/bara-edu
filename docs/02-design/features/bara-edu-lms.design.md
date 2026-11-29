@@ -958,6 +958,8 @@ export default function SignupTrendChart({ data }: { data: DailySignupPoint[] })
 ```typescript
 export interface SiteConfig {
   name: string;                        // 상호 — '바라 평생교육원' (기존)
+  url: string;                         // 'https://bara-edu.kr' — metadataBase·og:url·JSON-LD (2026-11-29)
+  description: string;                 // meta description·JSON-LD description (2026-11-29)
   operator: string;                    // 운영사 — '주식회사 일리아' (신규)
   representative: string;              // 대표자 — '최종훈' (신규)
   businessRegistrationNumber: string;  // 사업자등록번호 — '832-86-03446' (신규)

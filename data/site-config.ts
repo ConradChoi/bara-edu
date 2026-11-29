@@ -6,6 +6,11 @@ import { SiteConfig } from '@/lib/types';
 // (홈 화면 작업 중 발견, 2026-08-10).
 export const siteConfig: SiteConfig = {
   name: '바라 평생교육원',
+  // 공유 카드 og:url·metadataBase·JSON-LD url의 단일 출처.
+  url: 'https://bara-edu.kr',
+  // 검색 결과 설명(meta description)과 JSON-LD description이 같은 문장을 쓴다.
+  description:
+    '직업교육, 자격증, 외국어, 취미까지 다양한 강좌를 제공하는 바라 평생교육원입니다. 주식회사 일리아가 운영합니다.',
   operator: '주식회사 일리아',
   representative: '최종훈',
   businessRegistrationNumber: '832-86-03446',

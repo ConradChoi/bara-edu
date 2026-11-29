@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- app/opengraph-image.png 원본. 스펙: docs/02-design/features/bara-edu-lms.og-image.md
+     다시 만들기: 이 파일을 1200x630 뷰포트로 열어 캡처(README.md 참고). -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../app/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<style>
+  html, body { margin: 0; }
+  .canvas { width: 1200px; height: 630px; background: #3C1E87; position: relative; overflow: hidden;
+    font-family: 'Pretendard Variable', sans-serif; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; }
+  .dot { position: absolute; border-radius: 50%; }
+  .pink { width: 340px; height: 340px; background: #D91B81; left: 940px; top: -130px; }
+  .sky { width: 220px; height: 220px; background: #4BC3F0; left: -20px; top: 460px; }
+  .tile { width: 132px; height: 132px; background: #FFFFFF; border-radius: 32px; display: flex;
+    align-items: center; justify-content: center; margin-bottom: 40px; }
+  .tile img { height: 88px; }
+  .name { font-size: 84px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: #FFFFFF;
+    white-space: nowrap; margin-bottom: 20px; }
+  .bar { width: 96px; height: 6px; border-radius: 3px; background: #D91B81; margin-bottom: 24px; }
+  .line { font-size: 36px; font-weight: 600; line-height: 1.4; color: #EEEEF2; white-space: nowrap; margin-bottom: 36px; }
+  .domain { font-size: 28px; font-weight: 600; letter-spacing: 0.02em; color: #4BC3F0; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="canvas" id="og">
+  <div class="dot pink"></div>
+  <div class="dot sky"></div>
+  <div class="tile"><img src="../../public/images/ylia.png" alt=""></div>
+  <div class="name" id="name">바라 평생교육원</div>
+  <div class="bar"></div>
+  <div class="line" id="line">배움으로 새로운 나를 창조합니다</div>
+  <div class="domain">bara-edu.kr</div>
+</div>
+</body>
+</html>

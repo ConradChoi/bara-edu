@@ -8,6 +8,7 @@ import DiagnosisBanner from '@/components/home/DiagnosisBanner';
 import HeroBanner from '@/components/home/HeroBanner';
 import NoticeModal from '@/components/home/NoticeModal';
 import { createClient } from '@/lib/db/server';
+import { organizationJsonLd, serializeJsonLd } from '@/lib/seo/organization-jsonld';
 
 // app/page.tsx에서 이 (public) 그룹으로 옮겨왔다 — 홈도 (public)/layout.tsx의 AppHeader
 // (세션에 따라 로그인/마이페이지 전환)와 전역 Footer를 상속받아야 하기 때문이다
@@ -32,6 +33,11 @@ export default async function RootPage() {
 
   return (
     <>
+      {/* 기관 정보는 홈에만(관리자·인증·noindex 화면에는 넣지 않음). */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd()) }}
+      />
       <NoticeModal />
       <HeroBanner isLoggedIn={Boolean(user)} />
       <DiagnosisBanner />
