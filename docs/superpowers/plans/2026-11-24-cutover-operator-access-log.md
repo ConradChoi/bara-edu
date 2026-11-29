@@ -93,6 +93,7 @@
 | 11-29 11:1x | GitHub·Amplify 앱 | 배포 | main `a4c7a6e`(feat/og-jsonld 합침: 공유 대표 이미지 1200×630·30KB, 홈 EducationalOrganization JSON-LD, 페이지별 공유 카드). 개인정보 점검 조건부 Go(대표 휴대폰·대표자명·사업자번호·로고 제외, 홈에만), QA Go(재검토). Amplify #109 SUCCEED. 운영 확인: /·/courses·강좌 상세·/sign-in 모두 og:image 있고 og:title이 페이지별(강좌 상세는 강좌명·설명 요약), og:url 없음, JSON-LD는 / 에만. 대표 실기기 카카오톡 공유 확인(정상). API·DB 변경 없음 |
 | 11-29 13:2x | GitHub·Amplify 앱 | 배포 | main `dba4774`(fix/admin-header-error-logo 합침: 헤더 3종 로고 굵게 14/16/18px 통일, 오류 화면 헤더 여백 맞춤, 관리자 헤더 메뉴 12.5→15px·이름 말줄임). 스펙 error-pages.md D-9.1, QA Go. Amplify #112 SUCCEED. 운영 실측: 공개·로그인 헤더 320·360·768·1440px 한 줄·가로 넘침 0, 오류 화면 로고 14/16/18px·시작 위치 AppHeader와 같음. 관리자 헤더는 로컬 빌드 1280·1440px 측정. API·DB 변경 없음 |
 | 11-29 14:xx | `ylia-was`(systemctl 조회), `bara_edu`(앱 계정 → `set local role bara_edu_service`, 읽기 전용 트랜잭션, 롤백), 운영 사이트(curl) | 조회 | 대표 요청(전환 후 수동 점검 정리). API 메모리 최고 65MB/256MB·재시작 0회. 건수만: 시험 강좌 1개(문항 25), 11-24 이후 시험 제출 0·수료증 0·관리자 접속 기록 20(마지막 11-27). 비로그인 보호 경로 307·없는 slug 404. 회원 정보 출력 없음 |
+| 11-29 14:0x | GitHub·Amplify 앱 | 배포 | main `56fded1`(feat/stabilization-notice 합침: 시스템 이전 완료·안정화 안내 팝업, 12-05(토)까지, 12-06 00:00 KST 자동 숨김). 대표 문구 승인, QA 조건부 Go → 처리 속도 약속("바로") 제거·새로고침/재로그인 안내 정정 후 배포. Amplify #115 SUCCEED. 운영 확인: 홈 진입 시 팝업 열림, 360px 높이 472px 스크롤 없음. 후속: 12-06 이후 `enabled:false` 정리. API·DB 변경 없음 |
 
 ## 같은 날 함께 정리한 것
 
