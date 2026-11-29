@@ -91,6 +91,7 @@
 | 11-29 00:2x | GitHub·Amplify 앱 | 배포 | main `62fe3d7`(feat/self-host-font 합침: Pretendard 분할판 자체 호스팅, jsDelivr 요청 제거). QA Go. Amplify #105 SUCCEED. 운영 측정: 외부 호스트 0, 첫 방문 전송량 2,012KB → 홈 284·강좌 208·상세 250·로그인 206KB, 글꼴 1년 캐시. 측정 중 홈 배너 설명 대비 4.47:1 발견(이전 측정 때 팝업에 가려 있었음). API·DB 변경 없음 |
 | 11-29 07:5x | GitHub·Amplify 앱 | 배포 | main `79987b0`(fix/banner-contrast 합침: 홈 진단 배너 설명 n-6 → n-7, 7.45:1). QA Go. Amplify #106 SUCCEED. Lighthouse(모바일): 홈 성능 92·접근성 100·LCP 2.0s / 강좌 96·100·2.6s / 상세 99·100·2.1s, 권장사항·SEO 모두 100. API·DB 변경 없음 |
 | 11-29 11:1x | GitHub·Amplify 앱 | 배포 | main `a4c7a6e`(feat/og-jsonld 합침: 공유 대표 이미지 1200×630·30KB, 홈 EducationalOrganization JSON-LD, 페이지별 공유 카드). 개인정보 점검 조건부 Go(대표 휴대폰·대표자명·사업자번호·로고 제외, 홈에만), QA Go(재검토). Amplify #109 SUCCEED. 운영 확인: /·/courses·강좌 상세·/sign-in 모두 og:image 있고 og:title이 페이지별(강좌 상세는 강좌명·설명 요약), og:url 없음, JSON-LD는 / 에만. 대표 실기기 카카오톡 공유 확인(정상). API·DB 변경 없음 |
+| 11-29 13:2x | GitHub·Amplify 앱 | 배포 | main `dba4774`(fix/admin-header-error-logo 합침: 헤더 3종 로고 굵게 14/16/18px 통일, 오류 화면 헤더 여백 맞춤, 관리자 헤더 메뉴 12.5→15px·이름 말줄임). 스펙 error-pages.md D-9.1, QA Go. Amplify #112 SUCCEED. 운영 실측: 공개·로그인 헤더 320·360·768·1440px 한 줄·가로 넘침 0, 오류 화면 로고 14/16/18px·시작 위치 AppHeader와 같음. 관리자 헤더는 로컬 빌드 1280·1440px 측정. API·DB 변경 없음 |
 
 ## 같은 날 함께 정리한 것
 
