@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { siteConfig } from "@/data/site-config";
+import { baseOpenGraph } from "@/lib/seo/open-graph";
 import "./fonts/pretendard/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
@@ -14,14 +15,8 @@ export const metadata: Metadata = {
     icon: "/images/ylia.png",
     apple: "/images/ylia.png",
   },
-  openGraph: {
-    title: siteConfig.name,
-    description: "배움으로 새로운 나를 창조합니다",
-    url: siteConfig.url,
-    siteName: siteConfig.name,
-    locale: "ko_KR",
-    type: "website",
-  },
+  // 공통값만. 홈·강좌 상세는 각 페이지가 제목·설명·주소를 덧붙인다(lib/seo/open-graph.ts).
+  openGraph: baseOpenGraph,
   twitter: {
     card: "summary_large_image",
   },
