@@ -1,49 +1,167 @@
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { logout } from '@/app/actions/auth';
+import HeaderMenu from '@/components/layout/HeaderMenu';
 import LogoutForm from '@/components/layout/LogoutForm';
+import { FOCUS } from '@/components/ui/Button';
+import Logo from '@/components/ui/Logo';
+import { UserIcon } from '@/components/ui/icons';
+import { siteConfig } from '@/data/site-config';
+import { getActiveCategoryTree } from '@/lib/supabase/queries';
 
-type AppHeaderProps = {
-  kind: 'public' | 'user';
-};
+// 리뉴얼 머리글. 기준: docs/02-design/features/bara-edu-lms.renewal-1-foundation.md
+// 1024px 미만은 모바일(60px, 위에 고정), 이상은 PC(상담·회원 줄, 로고 줄, 메뉴 줄)이다.
+const NAV_CATEGORY_LIMIT = 5;
+const TOP_LINK = `inline-flex min-h-11 items-center rounded-tag text-small text-ink-body hover:text-brand-700 hover:underline ${FOCUS}`;
+const NAV_LINK = `inline-flex min-h-11 items-center whitespace-nowrap rounded-tag text-[18px] font-semibold tracking-[-0.01em] text-ink hover:text-brand-700 ${FOCUS}`;
+const PANEL_LINK = `flex min-h-12 w-full items-center rounded-control px-3 text-left text-body-lg text-ink hover:bg-brand-50 hover:text-brand-700 ${FOCUS}`;
 
-// Figma "AppHeader" 컴포넌트(Kind=Public/User)와 1:1 대응.
-// 근거: docs/01-plan/features/bara-edu-lms.menu-features.md 1.1
-// 메뉴 글자 15px(시니어 가독성, 홈 QA Minor 2026-11-28). 360px 미만 화면만 14px.
-// 좁은 화면에서 줄바꿈·넘침이 없도록 모바일은 여백·간격을 줄이고, 빈 칸 요소 대신 ml-auto로 오른쪽 끝에 붙인다
-// (빈 칸에도 gap이 붙어 로그인 후 헤더가 320px에서 넘쳤다). 운영 화면에 대입해 public·user 헤더를 320·340·360px에서 측정.
-// 로고는 세 헤더(AppHeader·ErrorHeader·AdminTopbar) 공통 규칙: 굵게, 14/16/18px(<360 / 360+ / 640+) — error-pages.md D-9.1(2026-11-29).
-// 로고가 메뉴(15px)보다 작던 역전 해소. 360px 미만은 여유가 없어 헤더 간격을 12px로 줄였다.
-export default function AppHeader({ kind }: AppHeaderProps) {
-  return (
-    <header className="sticky top-0 z-10 flex h-[57px] items-center gap-3 border-b border-n-3 bg-n-0 px-4 min-[360px]:gap-4 sm:gap-6 sm:px-6">
-      <Link href="/" className="whitespace-nowrap text-sm font-bold text-indigo min-[360px]:text-base sm:text-lg">
-        바라 평생교육원
+// 분야 조회가 실패해도 머리글은 떠야 한다(분야만 빠진다).
+async function getTopCategories(): Promise<{ id: string; name: string }[]> {
+  try {
+    return (await getActiveCategoryTree()).filter((c) => c.depth === 1);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error('[header] category lookup failed', err);
+    return [];
+  }
+}
+
+export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
+  const categories = await getTopCategories();
+  const tel = `tel:${siteConfig.phone.replace(/[^0-9]/g, '')}`;
+
+  const categoryLinks = [{ id: '', name: '전체 강좌' }, ...categories].map((c) => (
+    <li key={c.id}>
+      <Link href={c.id ? `/courses?category=${c.id}` : '/courses'} className={PANEL_LINK}>
+        {c.name}
       </Link>
-      <nav className="flex items-center gap-3 sm:gap-[18px]">
-        <Link href="/courses" className="whitespace-nowrap text-[14px] min-[360px]:text-[15px] text-n-7">
-          강좌안내
+    </li>
+  ));
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-line bg-white lg:static">
+      <div className="hidden bg-surface-subtle lg:block">
+        <div className="mx-auto flex max-w-[1248px] items-center justify-between px-6 text-small text-ink-body">
+          <p>
+            상담{' '}
+            <a href={tel} className={TOP_LINK}>
+              {siteConfig.phone}
+            </a>{' '}
+            · {siteConfig.supportHours}
+          </p>
+          {kind === 'user' ? (
+            <LogoutForm action={logout}>
+              <button type="submit" className={`cursor-pointer ${TOP_LINK}`}>
+                로그아웃
+              </button>
+            </LogoutForm>
+          ) : (
+            <div className="flex gap-[22px]">
+              <Link href="/sign-in" className={TOP_LINK}>
+                로그인
+              </Link>
+              <Link href="/sign-up" className={TOP_LINK}>
+                회원가입
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mx-auto flex h-[60px] max-w-[1248px] items-center justify-between px-5 lg:h-[92px] lg:px-6">
+        <Link href="/" className={`inline-flex min-h-11 items-center rounded-tag ${FOCUS}`}>
+          <Logo />
         </Link>
-        {kind === 'user' ? (
-          <Link href="/my" className="whitespace-nowrap text-[14px] min-[360px]:text-[15px] text-n-7">
-            마이페이지
+        <div className="-mr-2 flex items-center lg:mr-0">
+          <Link
+            href="/my"
+            aria-label="마이페이지"
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-tag text-button text-ink hover:text-brand-700 ${FOCUS}`}
+          >
+            <UserIcon className="h-[26px] w-[26px] lg:h-6 lg:w-6" />
+            <span className="hidden lg:inline">마이페이지</span>
           </Link>
-        ) : (
-          <Link href="/#apply-guide" className="whitespace-nowrap text-[14px] min-[360px]:text-[15px] text-n-7">
-            신청방법
+          <div className="lg:hidden">
+            <HeaderMenu
+              label="메뉴"
+              iconOnly
+              buttonClassName={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-tag text-ink ${FOCUS}`}
+              panelClassName="absolute inset-x-0 top-full max-h-[calc(100dvh-60px)] overflow-y-auto border-y border-line bg-white px-5 py-4 shadow-md"
+            >
+              <nav aria-label="모바일 메뉴">
+                <p className="px-3 text-small-strong text-ink-muted">강좌 분야</p>
+                <ul className="mt-1">{categoryLinks}</ul>
+                <ul className="mt-3 border-t border-line pt-3">
+                  <li>
+                    <Link href="/selfcheck" className={PANEL_LINK}>
+                      무료 자가진단
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/#apply-guide" className={PANEL_LINK}>
+                      이용 안내
+                    </Link>
+                  </li>
+                  {kind === 'user' ? (
+                    <li>
+                      <LogoutForm action={logout}>
+                        <button type="submit" className={`cursor-pointer ${PANEL_LINK}`}>
+                          로그아웃
+                        </button>
+                      </LogoutForm>
+                    </li>
+                  ) : (
+                    <>
+                      <li>
+                        <Link href="/sign-in" className={PANEL_LINK}>
+                          로그인
+                        </Link>
+                      </li>
+                      <li>
+                        <Link href="/sign-up" className={PANEL_LINK}>
+                          회원가입
+                        </Link>
+                      </li>
+                    </>
+                  )}
+                </ul>
+                <p className="mt-3 border-t border-line px-3 pt-3 text-small text-ink-body">
+                  상담{' '}
+                  <a href={tel} className={`${TOP_LINK} font-semibold`}>
+                    {siteConfig.phone}
+                  </a>
+                  <br />
+                  {siteConfig.supportHours}
+                </p>
+              </nav>
+            </HeaderMenu>
+          </div>
+        </div>
+      </div>
+
+      <nav aria-label="주 메뉴" className="mx-auto hidden max-w-[1248px] flex-wrap items-center gap-x-8 px-6 lg:flex xl:gap-x-10">
+        <div className="relative">
+          <HeaderMenu
+            label="전체 분야"
+            buttonClassName={`inline-flex h-[60px] cursor-pointer items-center gap-2.5 whitespace-nowrap bg-brand-700 pl-5 pr-6 text-button text-white ${FOCUS}`}
+            panelClassName="absolute left-0 top-full z-10 w-[260px] rounded-b-card border border-line bg-white p-2 shadow-md"
+          >
+            <ul>{categoryLinks}</ul>
+          </HeaderMenu>
+        </div>
+        {categories.slice(0, NAV_CATEGORY_LIMIT).map((c, i) => (
+          <Link key={c.id} href={`/courses?category=${c.id}`} className={i < 3 ? NAV_LINK : `${NAV_LINK} max-xl:hidden`}>
+            {c.name}
           </Link>
-        )}
+        ))}
+        <Link href="/selfcheck" className={NAV_LINK}>
+          무료 자가진단
+        </Link>
+        <Link href="/#apply-guide" className={NAV_LINK}>
+          이용 안내
+        </Link>
       </nav>
-      {kind === 'user' ? (
-        <LogoutForm action={logout} className="ml-auto">
-          <button type="submit" className="whitespace-nowrap text-[14px] min-[360px]:text-[15px] text-n-6">
-            로그아웃
-          </button>
-        </LogoutForm>
-      ) : (
-        <Link href="/sign-in" className="ml-auto whitespace-nowrap text-[14px] min-[360px]:text-[15px] text-n-6">
-          로그인
-        </Link>
-      )}
     </header>
   );
 }

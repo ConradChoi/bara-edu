@@ -20,7 +20,8 @@ export default async function PublicLayout({ children }: { children: React.React
     // 본문이 짧아도 푸터가 화면 맨 아래에 붙도록 세로 flex + main flex-1((auth)·404와 같은 구조).
     <div className="flex min-h-screen flex-col print:block print:min-h-0">
       <DraftSweeper />
-      <div className="print-hide">
+      {/* contents: 감싼 상자가 머리글과 같은 높이면 위에 고정(sticky)되지 않는다. */}
+      <div className="contents print-hide">
         <AppHeader kind={user ? 'user' : 'public'} />
       </div>
       <main className="flex-1">{children}</main>

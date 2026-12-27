@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/db/server';
 import type { BankAccount, Category, Course, CourseQualification, CourseMaterial, CourseMaterialKind, EnrollmentStatus, LessonMode } from '@/lib/types';
 
@@ -93,7 +94,8 @@ export function mapCourseRow(row: CourseRow): Course {
   };
 }
 
-export async function getCategoryTree(): Promise<Category[]> {
+// 머리글과 본문이 같은 요청에서 함께 부르므로 요청마다 한 번만 조회한다(React cache).
+export const getCategoryTree = cache(async (): Promise<Category[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('categories')
@@ -103,7 +105,7 @@ export async function getCategoryTree(): Promise<Category[]> {
 
   if (error) throw new Error(error.message);
   return (data as CategoryRow[]).map(mapCategory);
-}
+});
 
 // 방문자에게 카테고리 칩/배지로 노출할 때만 쓴다. getCategoryTree()는 Admin이 비활성
 // 카테고리도 계속 관리(과거 강좌 재배정 등)할 수 있어야 해서 일부러 필터링하지 않는다

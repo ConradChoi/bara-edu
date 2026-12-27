@@ -15,7 +15,7 @@ const STEPS = [
 // 헤더 "신청방법" 링크(/#apply-guide)의 실제 목적지 — id 철자가 정확히 일치해야 한다.
 export default function ApplyGuideSection() {
   return (
-    <section id="apply-guide" className="w-full bg-n-0">
+    <section id="apply-guide" className="w-full scroll-mt-[60px] lg:scroll-mt-0 bg-n-0">
       <div className="mx-auto max-w-[1200px] px-5 py-14 md:px-6 md:py-20">
         <h2 className="text-center text-[22px] font-bold text-n-9 md:text-[28px]">신청 방법</h2>
         <p className="mt-2 text-center text-[16px] text-n-6">회원가입부터 강의실 이용까지, 네 단계로 안내해 드려요.</p>
