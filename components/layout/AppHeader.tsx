@@ -49,22 +49,27 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
             </a>{' '}
             · {siteConfig.supportHours}
           </p>
-          {kind === 'user' ? (
-            <LogoutForm action={logout}>
-              <button type="submit" className={`cursor-pointer ${TOP_LINK}`}>
-                로그아웃
-              </button>
-            </LogoutForm>
-          ) : (
-            <div className="flex gap-[22px]">
-              <Link href="/sign-in" className={TOP_LINK}>
-                로그인
-              </Link>
-              <Link href="/sign-up" className={TOP_LINK}>
-                회원가입
-              </Link>
-            </div>
-          )}
+          <div className="flex gap-[22px]">
+            {kind === 'user' ? (
+              <LogoutForm action={logout}>
+                <button type="submit" className={`cursor-pointer ${TOP_LINK}`}>
+                  로그아웃
+                </button>
+              </LogoutForm>
+            ) : (
+              <>
+                <Link href="/sign-in" className={TOP_LINK}>
+                  로그인
+                </Link>
+                <Link href="/sign-up" className={TOP_LINK}>
+                  회원가입
+                </Link>
+              </>
+            )}
+            <Link href="/guide#contact" className={TOP_LINK}>
+              고객센터
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -98,7 +103,7 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
                     </Link>
                   </li>
                   <li>
-                    <Link href="/#apply-guide" className={PANEL_LINK}>
+                    <Link href="/guide" className={PANEL_LINK}>
                       이용 안내
                     </Link>
                   </li>
@@ -157,7 +162,7 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
         <Link href="/selfcheck" className={NAV_LINK}>
           무료 자가진단
         </Link>
-        <Link href="/#apply-guide" className={NAV_LINK}>
+        <Link href="/guide" className={NAV_LINK}>
           이용 안내
         </Link>
       </nav>

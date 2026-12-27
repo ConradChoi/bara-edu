@@ -128,7 +128,8 @@ export function collectDescendantIds(categoryId: string, categories: Category[])
   return ids;
 }
 
-export async function getPublicCourses(categoryId?: string): Promise<Course[]> {
+// 홈의 바로가기와 강좌 구역이 함께 부르므로 요청마다 한 번만 조회한다(React cache).
+export const getPublicCourses = cache(async (categoryId?: string): Promise<Course[]> => {
   const supabase = await createClient();
   let query = supabase
     .from('courses')
@@ -145,7 +146,7 @@ export async function getPublicCourses(categoryId?: string): Promise<Course[]> {
 
   if (error) throw new Error(error.message);
   return (data as CourseRow[]).map(mapCourseRow);
-}
+});
 
 // status 필터는 애플리케이션 코드가 아니라 RLS(courses_public_select/courses_enrolled_select)에
 // 맡긴다 — 여기서 in('status', [...])로 한 번 더 거르면, closed로 바뀐 강좌를 계속 봐야 하는

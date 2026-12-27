@@ -220,7 +220,7 @@ function ResultSummaryCard({
           {summary.ctaLabel ?? '과정 자세히 보기'}
         </Link>
       ) : (
-        <Link href="/#apply-guide" className="print-hide mt-1 h-11 w-full rounded-pill bg-pink-deep text-center text-[13px] font-semibold leading-[44px] text-white">
+        <Link href="/guide#contact" className="print-hide mt-1 h-11 w-full rounded-pill bg-pink-deep text-center text-[13px] font-semibold leading-[44px] text-white">
           문의하기
         </Link>
       )}

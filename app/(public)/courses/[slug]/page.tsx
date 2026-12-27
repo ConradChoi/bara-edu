@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { notFound, unstable_rethrow } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import ApplyCard, { ApplyAction, getApplyView } from '@/components/courses/ApplyCard';
 import QualificationInfo from '@/components/courses/QualificationInfo';
 import Breadcrumb from '@/components/ui/Breadcrumb';
@@ -9,6 +9,7 @@ import FactList from '@/components/ui/FactList';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { phoneHref, siteConfig } from '@/data/site-config';
 import { formatDateRangeDisplay, isPastDate } from '@/lib/kst';
+import { hasRefundPolicy } from '@/lib/refund-policy';
 import { getRecruitState, RECRUIT_LABEL, RECRUIT_TONE } from '@/lib/recruit';
 import { shareDescription } from '@/lib/seo/open-graph';
 import {
@@ -16,7 +17,6 @@ import {
   getApprovedSeatsTaken,
   getCourseBySlug,
   getCourseMaterialsForCourse,
-  getLegalDocument,
   getMyEnrollmentForCourse,
   getPublicLessonsForCourse,
   type PublicLessonPreview,
@@ -42,17 +42,6 @@ export async function generateMetadata({
     // 설명이 비면 undefined → 레이아웃의 사이트 설명으로 돌아간다.
     description: shareDescription(course.description) || undefined,
   };
-}
-
-// 환불정책은 관리자가 게시했을 때만 있다. 조회가 실패해도 강좌 화면은 보여 준다(Footer와 같은 규칙).
-async function hasRefundPolicy(): Promise<boolean> {
-  try {
-    return Boolean(await getLegalDocument('refund-policy'));
-  } catch (err) {
-    unstable_rethrow(err);
-    console.error('[course] refund-policy lookup failed', err);
-    return false;
-  }
 }
 
 // "영상 7강, 온라인 1강, 오프라인 1강"

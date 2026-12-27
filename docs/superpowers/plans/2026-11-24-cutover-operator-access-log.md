@@ -103,6 +103,7 @@
 | 12-28 07:05 | GitHub·Amplify 앱 | 배포 | main `04fb4a2` Amplify #123 SUCCEED. 홈·강좌·상세 5개·로그인·자가진단·약관 200. 2급(종료일 11-28)은 모집 마감·신청 버튼 비활성. API 5xx 0. 휴대폰 폭은 로컬에서만 확인(360px) |
 | 12-28 07:xx | `bara_edu` | 변경 | 대표 승인(「3개 모두 바꾸기」). 강좌 web-design-practice·ai-data-analysis·privacy의 recruit_status open → preparing(3행). 되돌리기: 관리자 강좌 수정에서 모집 중 선택 |
 | 12-28 07:31 | GitHub·Amplify 앱 | 배포 | 대표 승인(「운영에 반영」). 리뉴얼 1·2단계, main `291787a` Amplify #124 SUCCEED. 화면에 걸린 내부 링크 24개 200, 강좌 5개 상태·버튼 정상, 320·390px 넘침 없음, 앱 오류 로그 0. 서버·DB 변경 없음. 되돌리기: `04fb4a2`로 revert 후 push |
+| 12-28 07:37 | GitHub·Amplify 앱 | 배포 | 대표 승인(「수정도 반영」). 카드 그림에 최상위 분야 이름 표시, main `871c546` Amplify #125 SUCCEED. 목록(320·390px)과 홈(390px) 카드 글자 잘림 없음. 서버·DB 변경 없음. 되돌리기: `291787a`로 revert 후 push |
 
 ## 같은 날 함께 정리한 것
 

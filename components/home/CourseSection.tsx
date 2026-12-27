@@ -1,76 +1,106 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
-import { findTopCategory } from '@/lib/categories';
 import CourseCard from '@/components/courses/CourseCard';
+import FilterChip from '@/components/courses/FilterChip';
+import { buttonClass, ButtonLink, FOCUS } from '@/components/ui/Button';
+import { phoneHref } from '@/data/site-config';
+import { findTopCategory } from '@/lib/categories';
 import { getActiveCategoryTree, getApprovedSeatsTaken, getLessonCounts, getPublicCourses } from '@/lib/supabase/queries';
 
-type SectionData = {
-  courses: Awaited<ReturnType<typeof getPublicCourses>>;
-  categories: Awaited<ReturnType<typeof getActiveCategoryTree>>;
-  seatsTaken: Awaited<ReturnType<typeof getApprovedSeatsTaken>>;
-  lessonCounts: Awaited<ReturnType<typeof getLessonCounts>>;
-};
+const COURSE_LIMIT = 5; // PC 3열에서 상담 안내까지 두 줄이 찬다
 
-export default async function CourseSection() {
-  // 조회 실패 시 홈 전체를 오류 화면으로 바꾸지 않고 이 섹션 안에서만 안내한다(home.md 11.7, QA Major-1, 2026-11-28).
-  let data: SectionData | null = null;
+// 분야를 못 불러오면 분야 단추와 이름만 빠진다.
+async function getCategories() {
   try {
-    const [allCourses, categories] = await Promise.all([getPublicCourses(), getActiveCategoryTree()]);
-    const courses = allCourses.slice(0, 6);
+    return await getActiveCategoryTree();
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error('[home] category lookup failed', err);
+    return [];
+  }
+}
+
+// 강좌를 못 불러와도 홈 전체를 오류 화면으로 바꾸지 않는다(home.md 11.7, QA Major-1, 2026-11-28).
+async function getCourses() {
+  try {
+    const courses = (await getPublicCourses()).slice(0, COURSE_LIMIT);
     const ids = courses.map((c) => c.id);
     const [seatsTaken, lessonCounts] = await Promise.all([getApprovedSeatsTaken(ids), getLessonCounts(ids)]);
-    data = { courses, categories, seatsTaken, lessonCounts };
+    return { courses, seatsTaken, lessonCounts };
   } catch (err) {
     unstable_rethrow(err);
     console.error('[home] course section failed', err);
+    return null;
   }
+}
+
+export default async function CourseSection() {
+  const [data, categories] = await Promise.all([getCourses(), getCategories()]);
 
   return (
-    <section className="w-full bg-n-1">
-      <div className="mx-auto max-w-[1200px] px-5 py-14 md:px-6 md:py-20">
-        <h2 className="text-center text-[22px] font-bold text-n-9 md:text-[28px]">지금 개설된 강좌</h2>
-        <p className="mt-2 text-center text-[16px] text-n-6">최근에 열린 강좌부터 보여드려요.</p>
+    <section className="mx-auto flex max-w-[1248px] flex-col gap-4 px-5 pb-8 pt-[30px] lg:gap-6 lg:px-6 lg:pb-[84px] lg:pt-11">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-title-m2 text-ink lg:text-title-2">어떤 강좌를 찾으세요?</h2>
+        <Link
+          href="/courses"
+          className={`hidden min-h-11 items-center rounded-tag text-button text-brand-700 underline underline-offset-4 lg:inline-flex ${FOCUS}`}
+        >
+          전체 보기
+        </Link>
+      </div>
 
-        {data === null ? (
-          <div className="mt-16 flex flex-col items-center gap-4">
-            <p className="text-center text-[16px] text-n-6">강좌 목록을 잠시 불러오지 못했어요.</p>
-            <Link
-              href="/courses"
-              className="inline-flex h-11 items-center justify-center rounded-pill border border-n-3 px-6 text-[14px] font-semibold text-indigo hover:border-indigo"
-            >
-              전체 강좌 보기
-            </Link>
-          </div>
-        ) : data.courses.length === 0 ? (
-          <p className="mt-16 text-center text-[16px] text-n-6">강좌를 준비하고 있어요. 곧 새로운 소식으로 찾아뵐게요.</p>
-        ) : (
-          <>
-            <div className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-2 md:gap-x-6 md:gap-y-10 lg:grid-cols-3">
-              {data.courses.map((course) => {
-                const categoryName = data.categories.find((c) => c.id === course.categoryId)?.name;
-                const isFull = (data.seatsTaken[course.id] ?? 0) >= course.seats;
-                return (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    categoryName={categoryName}
-                    topCategoryName={findTopCategory(data.categories, course.categoryId)?.name}
-                    isFull={isFull}
-                    lessonCount={data.lessonCounts[course.id]}
-                  />
-                );
-              })}
+      {categories.length > 0 && (
+        <nav aria-label="강좌 분야" className="flex flex-wrap gap-2">
+          <FilterChip label="전체" href="/courses" active />
+          {categories
+            .filter((c) => c.depth === 1)
+            .map((c) => (
+              <FilterChip key={c.id} label={c.name} href={`/courses?category=${c.id}`} />
+            ))}
+        </nav>
+      )}
+
+      {data === null || data.courses.length === 0 ? (
+        <p className="py-10 text-center text-body text-ink-body">
+          {data === null
+            ? '강좌 목록을 잠시 불러오지 못했어요.'
+            : '강좌를 준비하고 있어요. 곧 새로운 소식으로 찾아뵐게요.'}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-[18px] py-1 md:grid-cols-2 md:gap-x-6 md:gap-y-12 lg:grid-cols-3">
+          {data.courses.map((course) => (
+            <li key={course.id}>
+              <CourseCard
+                course={course}
+                categoryName={categories.find((c) => c.id === course.categoryId)?.name}
+                topCategoryName={findTopCategory(categories, course.categoryId)?.name}
+                isFull={(data.seatsTaken[course.id] ?? 0) >= course.seats}
+                lessonCount={data.lessonCounts[course.id]}
+                titleAs="h3"
+              />
+            </li>
+          ))}
+          <li className="hidden h-[232px] flex-col items-start justify-between rounded-card bg-brand-50 p-8 md:flex">
+            <div>
+              <h3 className="text-title-m2 text-ink">
+                어떤 강좌가 맞을지
+                <br />
+                고민되세요?
+              </h3>
+              <p className="mt-2 text-body-lg text-ink-body">전화로 편하게 물어보세요.</p>
             </div>
-            <div className="mt-10 flex justify-center">
-              <Link
-                href="/courses"
-                className="inline-flex h-11 items-center justify-center rounded-pill border border-n-3 px-6 text-[14px] font-semibold text-indigo hover:border-indigo"
-              >
-                전체 강좌 보기
-              </Link>
-            </div>
-          </>
-        )}
+            <a href={phoneHref} className={buttonClass({ variant: 'secondary', size: 'md' })}>
+              전화 상담하기
+            </a>
+          </li>
+        </ul>
+      )}
+
+      {/* PC는 제목 옆에 「전체 보기」가 있다. */}
+      <div className="lg:hidden">
+        <ButtonLink href="/courses" variant="secondary" full>
+          전체 강좌 보기
+        </ButtonLink>
       </div>
     </section>
   );

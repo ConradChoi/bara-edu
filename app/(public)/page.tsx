@@ -1,12 +1,12 @@
-import ApplyGuideSection from '@/components/home/ApplyGuideSection';
-import BrandIntroSection from '@/components/home/BrandIntroSection';
 import ComingSoon from '@/components/home/ComingSoon';
-import CategorySection from '@/components/home/CategorySection';
-import ContactSection from '@/components/home/ContactSection';
 import CourseSection from '@/components/home/CourseSection';
-import DiagnosisBanner from '@/components/home/DiagnosisBanner';
-import HeroBanner from '@/components/home/HeroBanner';
+import DiagnosisCard from '@/components/home/DiagnosisCard';
+import HelpSection from '@/components/home/HelpSection';
+import HomeHero from '@/components/home/HomeHero';
 import NoticeModal from '@/components/home/NoticeModal';
+import QuickLinks from '@/components/home/QuickLinks';
+import StepCards from '@/components/ui/StepCards';
+import { HOME_STEPS } from '@/data/guide';
 import { createClient } from '@/lib/db/server';
 import { organizationJsonLd, serializeJsonLd } from '@/lib/seo/organization-jsonld';
 
@@ -39,13 +39,20 @@ export default async function RootPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd()) }}
       />
       <NoticeModal />
-      <HeroBanner isLoggedIn={Boolean(user)} />
-      <DiagnosisBanner />
-      <CategorySection />
+      <HomeHero isLoggedIn={Boolean(user)} />
+      <QuickLinks />
       <CourseSection />
-      <ApplyGuideSection />
-      <BrandIntroSection />
-      <ContactSection />
+      <div className="px-5 pb-9 lg:hidden">
+        <DiagnosisCard />
+      </div>
+      {/* id는 예전 「신청방법」 링크(/#apply-guide)가 오는 자리라 남긴다. */}
+      <section id="apply-guide" className="scroll-mt-[60px] bg-surface-subtle lg:scroll-mt-0">
+        <div className="mx-auto flex max-w-[1248px] flex-col gap-4 px-5 pb-9 pt-[34px] lg:gap-8 lg:px-6 lg:pb-[76px] lg:pt-[72px]">
+          <h2 className="text-title-m2 text-ink lg:text-title-2">신청부터 수료까지</h2>
+          <StepCards steps={HOME_STEPS} />
+        </div>
+      </section>
+      <HelpSection />
     </>
   );
 }

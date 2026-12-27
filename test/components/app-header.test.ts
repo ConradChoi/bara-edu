@@ -48,3 +48,11 @@ test('분야 조회 실패: 머리글은 그대로 뜬다', async () => {
   expect(out).toContain('href="/courses"');
   expect(out).toContain('무료 자가진단');
 });
+
+test('이용 안내와 고객센터 링크가 이용 안내 화면으로 간다', async () => {
+  for (const kind of ['public', 'user'] as const) {
+    const out = await html(kind);
+    expect(count(out, 'href="/guide"')).toBe(2);
+    expect(out).toContain('href="/guide#contact"');
+  }
+});

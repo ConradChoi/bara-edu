@@ -53,13 +53,13 @@ export default function NoticeModal(props: NoticeModalProps) {
       onClick={handleBackdropClick}
       aria-labelledby="notice-dialog-title"
       aria-describedby="notice-dialog-desc"
-      className="fixed inset-0 m-auto w-[calc(100%-32px)] max-w-[420px] overflow-y-auto rounded-2xl border border-n-3 bg-white p-0 shadow-lg backdrop:bg-n-9/50 backdrop:backdrop-blur-[2px] outline-none"
+      className="fixed inset-0 m-auto w-[calc(100%-32px)] max-w-[420px] overflow-y-auto rounded-panel border border-line-strong bg-white p-0 shadow-lg backdrop:bg-ink/50 backdrop:backdrop-blur-[2px] outline-none"
     >
       <div className="flex flex-col">
         {/* 상단 헤더: 배지 & 닫기(X) 버튼 */}
         <div className="flex items-center justify-between px-6 pt-5 pb-2">
           {badge ? (
-            <span className="inline-flex items-center rounded-pill bg-pink/10 px-2.5 py-1 text-[11.5px] font-semibold text-pink-ink">
+            <span className="inline-flex items-center rounded-pill bg-brand-100 px-2.5 py-1 text-small font-semibold text-brand-700">
               {badge}
             </span>
           ) : (
@@ -69,7 +69,7 @@ export default function NoticeModal(props: NoticeModalProps) {
             type="button"
             onClick={handleClose}
             aria-label="닫기"
-            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-n-6 transition-colors hover:bg-n-2 hover:text-n-9 cursor-pointer"
+            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-brand-50 hover:text-ink cursor-pointer"
           >
             <svg
               className="h-4 w-4"
@@ -87,13 +87,13 @@ export default function NoticeModal(props: NoticeModalProps) {
         <div className="px-6 pb-5 pt-1">
           <h2
             id="notice-dialog-title"
-            className="text-[18px] font-bold text-n-9 leading-snug sm:text-[19px]"
+            className="text-[18px] font-bold text-ink leading-snug sm:text-[19px]"
           >
             {title}
           </h2>
           <div
             id="notice-dialog-desc"
-            className="mt-3 text-[15px] text-n-7 leading-relaxed"
+            className="mt-3 text-[15px] text-ink-body leading-relaxed"
           >
             <p className="whitespace-pre-line">{content}</p>
             {items && items.length > 0 && (
@@ -118,7 +118,7 @@ export default function NoticeModal(props: NoticeModalProps) {
                   onClick={handleClose}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-[46px] w-full items-center justify-center rounded-pill bg-pink-deep text-[15px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+                  className="flex h-[46px] w-full items-center justify-center rounded-control bg-brand-700 text-[15px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
                 >
                   {link.text}
                 </a>
@@ -126,7 +126,7 @@ export default function NoticeModal(props: NoticeModalProps) {
                 <Link
                   href={link.href}
                   onClick={handleClose}
-                  className="flex h-[46px] w-full items-center justify-center rounded-pill bg-pink-deep text-[15px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+                  className="flex h-[46px] w-full items-center justify-center rounded-control bg-brand-700 text-[15px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
                 >
                   {link.text}
                 </Link>
@@ -136,18 +136,18 @@ export default function NoticeModal(props: NoticeModalProps) {
         </div>
 
         {/* 하단 바: '오늘 하루 보지 않기' + '닫기' */}
-        <div className="flex items-center justify-between border-t border-n-2 bg-n-1 px-4 py-1.5">
+        <div className="flex items-center justify-between border-t border-line bg-surface-subtle px-4 py-1.5">
           <button
             type="button"
             onClick={handleDismiss24h}
-            className="min-h-[44px] px-1 text-[14px] font-medium text-n-6 transition-colors hover:text-n-9 cursor-pointer"
+            className="min-h-[44px] px-1 text-[14px] font-medium text-ink-muted transition-colors hover:text-ink cursor-pointer"
           >
             오늘 하루 보지 않기
           </button>
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-[44px] min-w-[64px] rounded-pill border border-n-3 bg-white px-4 text-[14px] font-medium text-n-7 transition-colors hover:bg-n-2 cursor-pointer"
+            className="min-h-[44px] min-w-[64px] rounded-control border border-line-strong bg-white px-4 text-[14px] font-medium text-ink-body transition-colors hover:bg-brand-50 cursor-pointer"
           >
             닫기
           </button>
