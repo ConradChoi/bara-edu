@@ -183,3 +183,10 @@ dialog {
     width: 100%;
   }
 }
+
+/* 화면 아래에 붙는 버튼 줄(강좌 상세 모바일)이 키보드 초점을 가리지 않게 한다. */
+@media (width < 64rem) {
+  html:has([data-bottom-bar]) {
+    scroll-padding-bottom: 6rem;
+  }
+}

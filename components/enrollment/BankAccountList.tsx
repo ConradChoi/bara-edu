@@ -7,21 +7,21 @@ export default async function BankAccountList() {
   const accounts = await getBankAccounts();
 
   if (accounts.length === 0) {
-    return <p className="text-[13px] text-n-7">계좌 정보를 준비 중이에요. 고객센터로 문의해 주세요.</p>;
+    return <p className="text-body text-ink-body">계좌 정보를 준비 중이에요. 전화로 문의해 주세요.</p>;
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex w-full flex-col gap-2">
       {accounts.map((account) => (
-        <div key={account.id} className="flex items-center justify-between text-[13px]">
-          <span className="text-n-6">{account.bankName}</span>
-          <span className="flex items-center gap-2 font-medium text-n-9">
-            {account.accountNumber} ({account.accountHolder})
-            <CopyButton value={account.accountNumber} />
-          </span>
+        <div key={account.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-control bg-surface-subtle px-4 py-3">
+          <p className="min-w-0 text-small text-ink-body">
+            {account.bankName} · {account.accountHolder}
+            <strong className="block whitespace-nowrap text-body-strong text-ink">{account.accountNumber}</strong>
+          </p>
+          <CopyButton value={account.accountNumber} size="lg" target={`${account.bankName} 계좌번호`} />
         </div>
       ))}
-      <p className="text-[12px] text-n-6">위 계좌 중 하나를 골라 본인 이름으로 입금해 주세요.</p>
+      <p className="text-small text-ink-muted">위 계좌 중 하나를 골라 본인 이름으로 입금해 주세요.</p>
     </div>
   );
 }

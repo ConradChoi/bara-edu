@@ -64,7 +64,7 @@ export default async function ApplyConfirmPage({
         </div>
       </div>
 
-      <div className="mt-4 rounded-lg border border-n-3 bg-n-1 p-5">
+      <div className="mt-4 rounded-lg border border-n-3 bg-white p-5">
         <p className="mb-3 text-[13px] font-medium text-n-7">입금 계좌 안내</p>
         <BankAccountList />
       </div>

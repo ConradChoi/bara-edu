@@ -1,11 +1,15 @@
 import Link from 'next/link';
+import { FOCUS } from '@/components/ui/Button';
 
 export default function FilterChip({ label, href, active = false }: { label: string; href: string; active?: boolean }) {
   return (
     <Link
       href={href}
-      className={`rounded-pill border px-3.5 py-1.5 text-[12.5px] font-medium transition ${
-        active ? 'border-pink-deep bg-pink-deep text-white' : 'border-n-3 bg-n-0 text-n-7 hover:border-pink hover:text-pink-ink'
+      aria-current={active ? 'true' : undefined}
+      className={`inline-flex min-h-11 items-center rounded-pill border px-[15px] text-body-strong transition-colors lg:px-5 ${FOCUS} ${
+        active
+          ? 'border-brand-700 bg-brand-700 text-white'
+          : 'border-line-strong bg-white text-ink-body hover:border-brand-700 hover:text-brand-700'
       }`}
     >
       {label}

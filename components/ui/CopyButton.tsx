@@ -9,6 +9,8 @@ type CopyButtonProps = {
   copiedLabel?: string;
   failedLabel?: string;
   size?: 'sm' | 'lg';
+  // 복사 버튼이 여러 개인 화면에서 무엇을 복사하는지 화면 낭독기에 알린다(글자 앞에 붙는다).
+  target?: string;
   resetMs?: number;
   // 복사 결과를 부모(예: 스크린리더용 aria-live 영역)에 알린다.
   onResult?: (result: 'copied' | 'failed') => void;
@@ -27,6 +29,7 @@ export default function CopyButton({
   copiedLabel = '복사됨',
   failedLabel,
   size = 'sm',
+  target,
   resetMs = 1500,
   onResult,
 }: CopyButtonProps) {
@@ -52,6 +55,7 @@ export default function CopyButton({
       }}
       className={SIZE_CLASS[size]}
     >
+      {target && <span className="sr-only">{target} </span>}
       {status === 'copied' ? copiedLabel : status === 'failed' ? failedLabel : label}
     </button>
   );

@@ -2,7 +2,7 @@
 import { act, createElement, type ComponentProps, type FormEvent } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import HeaderMenu from '@/components/layout/HeaderMenu';
+import MenuButton from '@/components/ui/MenuButton';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,8 +18,8 @@ beforeEach(() => {
   act(() =>
     root.render(
       createElement(
-        HeaderMenu,
-        { label: '메뉴', buttonClassName: '', panelClassName: '' } as ComponentProps<typeof HeaderMenu>,
+        MenuButton,
+        { label: '메뉴', buttonClassName: '', panelClassName: '' } as ComponentProps<typeof MenuButton>,
         createElement('a', { href: '#x' }, '링크'),
         createElement('form', { onSubmit: (e: FormEvent) => e.preventDefault() }, createElement('button', { type: 'submit' }, '로그아웃'))
       )

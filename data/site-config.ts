@@ -27,3 +27,5 @@ export const siteConfig: SiteConfig = {
   kakaoUrl: undefined,
   instagramUrl: undefined,
 };
+
+export const phoneHref = `tel:${siteConfig.phone.replace(/[^0-9]/g, '')}`;

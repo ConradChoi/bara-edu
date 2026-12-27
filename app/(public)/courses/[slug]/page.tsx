@@ -1,33 +1,31 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { shareDescription } from '@/lib/seo/open-graph';
-import Badge from '@/components/courses/Badge';
+import type { ReactNode } from 'react';
+import { notFound, unstable_rethrow } from 'next/navigation';
+import ApplyCard, { ApplyAction, getApplyView } from '@/components/courses/ApplyCard';
 import QualificationInfo from '@/components/courses/QualificationInfo';
-import PaymentGuide from '@/components/enrollment/PaymentGuide';
-import { siteConfig } from '@/data/site-config';
-import { formatDateRangeDisplay } from '@/lib/kst';
-import { getRecruitState, RECRUIT_LABEL, RECRUIT_TONE, type RecruitState } from '@/lib/recruit';
+import Breadcrumb from '@/components/ui/Breadcrumb';
+import { ButtonLink, FOCUS } from '@/components/ui/Button';
+import FactList from '@/components/ui/FactList';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { phoneHref, siteConfig } from '@/data/site-config';
+import { formatDateRangeDisplay, isPastDate } from '@/lib/kst';
+import { getRecruitState, RECRUIT_LABEL, RECRUIT_TONE } from '@/lib/recruit';
+import { shareDescription } from '@/lib/seo/open-graph';
 import {
   getActiveCategoryTree,
   getApprovedSeatsTaken,
   getCourseBySlug,
   getCourseMaterialsForCourse,
+  getLegalDocument,
   getMyEnrollmentForCourse,
   getPublicLessonsForCourse,
+  type PublicLessonPreview,
 } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/db/server';
-import type { CourseScheduleType, LessonMode } from '@/lib/types';
+import type { CourseMaterial, CourseScheduleType, LessonMode } from '@/lib/types';
 
 const LESSON_MODE_LABEL: Record<LessonMode, string> = { video: '영상', online: '온라인', offline: '오프라인' };
 const SCHEDULE_TYPE_LABEL: Record<CourseScheduleType, string> = { weekday: '평일반', weekend: '주말반', both: '평일+주말반' };
-
-const NOT_RECRUITING_MESSAGE: Record<Exclude<RecruitState, 'recruiting'>, string> = {
-  'preparing-next': '다음 모집을 준비하고 있어요.',
-  'preparing-first': '개강을 준비하고 있어요.',
-  closed: '이번 모집은 마감되었어요.',
-  full: '정원이 마감되었어요.',
-};
 
 export async function generateMetadata({
   params,
@@ -46,11 +44,71 @@ export async function generateMetadata({
   };
 }
 
-export default async function CourseDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+// 환불정책은 관리자가 게시했을 때만 있다. 조회가 실패해도 강좌 화면은 보여 준다(Footer와 같은 규칙).
+async function hasRefundPolicy(): Promise<boolean> {
+  try {
+    return Boolean(await getLegalDocument('refund-policy'));
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error('[course] refund-policy lookup failed', err);
+    return false;
+  }
+}
+
+// "영상 7강, 온라인 1강, 오프라인 1강"
+function lessonModeSummary(lessons: PublicLessonPreview[]): string {
+  return (Object.keys(LESSON_MODE_LABEL) as LessonMode[])
+    .map((mode) => [LESSON_MODE_LABEL[mode], lessons.filter((l) => l.lessonMode === mode).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([label, n]) => `${label} ${n}강`)
+    .join(', ');
+}
+
+function MaterialValue({ material }: { material: CourseMaterial }) {
+  return (
+    <>
+      {material.title}
+      {material.publisher && ` (${material.publisher})`}
+      {material.purchaseUrl && (
+        <>
+          {' '}
+          <a
+            href={material.purchaseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${material.title} 구매하기(새 창)`}
+            className={`inline-flex min-h-11 items-center rounded-tag text-brand-700 underline underline-offset-2 ${FOCUS}`}
+          >
+            구매하기
+          </a>
+        </>
+      )}
+    </>
+  );
+}
+
+function PhoneCard() {
+  return (
+    <div className="flex flex-col items-start gap-1 rounded-panel bg-brand-50 px-[26px] py-[22px]">
+      <p className="text-title-4 text-ink">궁금한 점이 있으세요?</p>
+      <a href={phoneHref} className={`inline-flex min-h-11 items-center rounded-tag text-title-3 text-brand-700 hover:underline ${FOCUS}`}>
+        {siteConfig.phone}
+      </a>
+      <p className="text-small text-ink-body">{siteConfig.supportHours}</p>
+    </div>
+  );
+}
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="flex scroll-mt-20 flex-col gap-3 lg:scroll-mt-6 lg:gap-4">
+      <h2 className="text-title-m2 text-ink lg:text-title-2">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export default async function CourseDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const course = await getCourseBySlug(slug);
   if (!course) notFound();
@@ -60,182 +118,164 @@ export default async function CourseDetailPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [categories, seatsTaken, myEnrollment, lessons, materials] = await Promise.all([
+  const [categories, seatsTaken, myEnrollment, lessons, materials, refundPolicy] = await Promise.all([
     getActiveCategoryTree(),
     getApprovedSeatsTaken([course.id]),
     user ? getMyEnrollmentForCourse(user.id, course.id) : Promise.resolve(null),
     getPublicLessonsForCourse(course.id),
     getCourseMaterialsForCourse(course.id),
+    hasRefundPolicy(),
   ]);
 
-  const mainMaterial = materials.find((m) => m.kind === 'main');
-  const supplementaryMaterials = materials.filter((m) => m.kind === 'supplementary');
+  const category = categories.find((c) => c.id === course.categoryId);
+  const state = getRecruitState(course, (seatsTaken[course.id] ?? 0) >= course.seats);
+  const view = getApplyView({ course, state, enrollment: myEnrollment, isLoggedIn: Boolean(user) });
 
-  const categoryName = categories.find((c) => c.id === course.categoryId)?.name;
-  const isFull = (seatsTaken[course.id] ?? 0) >= course.seats;
-  const state = getRecruitState(course, isFull);
-  const isLoggedIn = Boolean(user);
+  const dateRange = formatDateRangeDisplay(course.startDate, course.endDate);
+  const size = [
+    lessons.length > 0 ? `${lessons.length}강` : null,
+    course.totalHours != null ? `총 ${course.totalHours}시간` : null,
+  ].filter(Boolean);
+
+  const facts: [string, ReactNode][] = [];
+  if (course.instructor) facts.push(['강사', course.instructor]);
+  if (size.length > 0) facts.push(['구성', size.join(' · ')]);
+  if (lessons.length > 0) facts.push(['수업 방식', lessonModeSummary(lessons)]);
+  if (course.scheduleType) facts.push(['수업 요일', SCHEDULE_TYPE_LABEL[course.scheduleType]]);
+  facts.push(['정원', `${course.seats}명`]);
+  if (dateRange) facts.push([isPastDate(course.endDate) ? '지난 기수' : '수강 기간', dateRange]);
+
+  // 주교재를 앞에 둔다(보조교재끼리는 등록 순서 그대로).
+  const sortedMaterials = [...materials].sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'));
+  const hasPeople = Boolean(course.instructor) || materials.length > 0;
+
+  const sections = [
+    lessons.length > 0 && { id: 'curriculum', label: '커리큘럼' },
+    hasPeople && { id: 'materials', label: '강사·교재' },
+    course.qualification && { id: 'qualification', label: '자격 안내' },
+    { id: 'fee', label: '수강료·환불' },
+  ].filter((s) => !!s);
 
   return (
-    <div className="mx-auto max-w-[720px] px-6 py-10">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={RECRUIT_TONE[state]}>{RECRUIT_LABEL[state]}</Badge>
-        {categoryName && <Badge tone="neutral">{categoryName}</Badge>}
-        {course.governmentSupport && <Badge tone="info">정부지원</Badge>}
-        {course.scheduleType && <Badge tone="neutral">{SCHEDULE_TYPE_LABEL[course.scheduleType]}</Badge>}
+    <div>
+      <div className="mx-auto flex max-w-[1248px] flex-col gap-5 px-5 pb-6 pt-6 lg:px-6 lg:pb-12 lg:pt-8">
+        <Breadcrumb
+          items={[
+            { label: '홈', href: '/' },
+            category ? { label: category.name, href: `/courses?category=${category.id}` } : { label: '전체 강좌', href: '/courses' },
+            { label: course.title },
+          ]}
+        />
+        <div className="flex max-w-[780px] flex-col items-start gap-3.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={RECRUIT_TONE[state]}>{RECRUIT_LABEL[state]}</StatusBadge>
+            {/* PC는 현재 위치에 분야가 있다 */}
+            {category && <span className="text-small text-ink-muted lg:hidden">{category.name}</span>}
+            {course.governmentSupport && <StatusBadge tone="neutral">정부지원</StatusBadge>}
+          </div>
+          <h1 className="break-keep text-title-m1 text-ink lg:text-title-1">{course.title}</h1>
+          {course.description && <p className="whitespace-pre-line text-body-lg text-ink-body">{course.description}</p>}
+          <div className="w-full pt-2">
+            <FactList items={facts} />
+          </div>
+        </div>
       </div>
 
-      <h1 className="mt-4 text-[24px] font-semibold text-n-9">{course.title}</h1>
-
-      <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-n-7">
-        <div className="flex gap-1.5">
-          <dt className="text-n-6">강사</dt>
-          <dd>{course.instructor}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="text-n-6">수강료</dt>
-          <dd className="font-semibold text-indigo">{course.fee.toLocaleString('ko-KR')}원</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="text-n-6">정원</dt>
-          <dd>{course.seats}명</dd>
-        </div>
-        {course.totalHours != null && (
-          <div className="flex gap-1.5">
-            <dt className="text-n-6">총 강좌 시간</dt>
-            <dd>{course.totalHours}시간</dd>
-          </div>
-        )}
-        {formatDateRangeDisplay(course.startDate, course.endDate) && (
-          <div className="flex gap-1.5">
-            <dt className="text-n-6">수강 기간</dt>
-            <dd>{formatDateRangeDisplay(course.startDate, course.endDate)}</dd>
-          </div>
-        )}
-      </dl>
-
-      <p className="mt-6 whitespace-pre-line text-[14px] leading-relaxed text-n-7">{course.description}</p>
-
-      {lessons.length > 0 && (
-        <div className="mt-8 flex flex-col gap-2">
-          <h2 className="text-[15px] font-semibold text-n-9">커리큘럼</h2>
-          <ul className="flex flex-col gap-2">
-            {lessons.map((lesson, index) => (
-              <li
-                key={lesson.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-n-3 bg-n-0 p-3 text-[13px]"
+      <nav aria-label="강좌 내용 바로가기" className="border-b border-line">
+        <ul className="mx-auto flex max-w-[1248px] flex-wrap gap-x-5 px-5 lg:gap-x-9 lg:px-6">
+          {sections.map((s) => (
+            <li key={s.id}>
+              <a
+                href={`#${s.id}`}
+                className={`inline-flex min-h-[52px] items-center rounded-tag text-body-strong text-ink-body hover:text-brand-700 hover:underline ${FOCUS}`}
               >
-                <span className="text-n-6">{index + 1}강</span>
-                <span className="flex-1 font-medium text-n-9">{lesson.title}</span>
-                <Badge tone="neutral">{LESSON_MODE_LABEL[lesson.lessonMode]}</Badge>
-                {lesson.hasQuiz && <Badge tone="info">퀴즈</Badge>}
-                {lesson.hasAssignment && <Badge tone="info">과제</Badge>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {(mainMaterial || supplementaryMaterials.length > 0) && (
-        <div className="mt-8 flex flex-col gap-2">
-          <h2 className="text-[15px] font-semibold text-n-9">교재</h2>
-          <ul className="flex flex-col gap-2">
-            {mainMaterial && (
-              <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-n-3 bg-n-0 p-3 text-[13px]">
-                <Badge tone="info">주교재</Badge>
-                <span className="flex-1 font-medium text-n-9">{mainMaterial.title}</span>
-                {mainMaterial.publisher && <span className="text-n-6">{mainMaterial.publisher}</span>}
-                {mainMaterial.purchaseUrl && (
-                  <a
-                    href={mainMaterial.purchaseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[12.5px] font-medium text-indigo underline"
-                  >
-                    구매하기
-                  </a>
-                )}
-              </li>
-            )}
-            {supplementaryMaterials.map((material) => (
-              <li
-                key={material.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-n-3 bg-n-0 p-3 text-[13px]"
-              >
-                <Badge tone="neutral">보조교재</Badge>
-                <span className="flex-1 font-medium text-n-9">{material.title}</span>
-                {material.publisher && <span className="text-n-6">{material.publisher}</span>}
-                {material.purchaseUrl && (
-                  <a
-                    href={material.purchaseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[12.5px] font-medium text-indigo underline"
-                  >
-                    구매하기
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {course.qualification && <QualificationInfo qualification={course.qualification} fee={course.fee} />}
-
-      <div className="mt-10 flex flex-col gap-2 border-t border-n-3 pt-6">
-        {myEnrollment?.status === 'approved' ? (
-          <Link
-            href={`/learn/${course.id}`}
-            className="flex h-[46px] items-center justify-center rounded-pill bg-pink-deep text-[14px] font-semibold text-white"
-          >
-            강의실 입장
-          </Link>
-        ) : myEnrollment?.status === 'pending' ? (
-          <PaymentGuide paymentDueAt={myEnrollment.paymentDueAt} />
-        ) : state !== 'recruiting' ? (
-          <>
-            <button
-              type="button"
-              disabled
-              className="h-[46px] rounded-pill bg-n-3 text-[14px] font-semibold text-n-6 disabled:cursor-not-allowed"
-            >
-              {RECRUIT_LABEL[state]}
-            </button>
-            <p className="text-center text-[13px] text-n-7">{NOT_RECRUITING_MESSAGE[state]}</p>
-            {course.nextRecruitNote && (
-              <p className="text-center text-[13px] font-medium text-n-9">다음 모집: {course.nextRecruitNote}</p>
-            )}
-            <p className="text-center text-[13px] text-n-7">
-              문의{' '}
-              <a href={`tel:${siteConfig.phone}`} className="font-medium text-indigo underline">
-                {siteConfig.phone}
+                {s.label}
               </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="mx-auto flex max-w-[1248px] flex-col gap-11 px-5 pb-10 pt-8 lg:flex-row-reverse lg:justify-between lg:gap-[60px] lg:px-6 lg:pb-24 lg:pt-14">
+        <aside aria-label="신청과 문의" className="flex flex-col gap-4 self-stretch lg:sticky lg:top-6 lg:w-[360px] lg:shrink-0 lg:self-start">
+          <ApplyCard view={view} fee={course.fee} />
+          <div className="hidden lg:block">
+            <PhoneCard />
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 max-w-[780px] flex-1 flex-col gap-11 lg:gap-16">
+          {lessons.length > 0 && (
+            <Section id="curriculum" title="커리큘럼">
+              <p className="text-body text-ink-body">모두 {lessons.length}강이에요.</p>
+              <ol>
+                {lessons.map((lesson, i) => (
+                  <li key={lesson.id} className="flex gap-4 border-b border-line py-4">
+                    <span className="w-11 shrink-0 text-body-strong text-brand-700">{i + 1}강</span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="break-words text-body-strong text-ink">{lesson.title}</span>
+                      <span className="text-small text-ink-muted">
+                        {[LESSON_MODE_LABEL[lesson.lessonMode], lesson.hasQuiz && '퀴즈', lesson.hasAssignment && '과제']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )}
+
+          {hasPeople && (
+            <Section id="materials" title="강사와 교재">
+              <div className="rounded-card border border-line px-[22px] py-5">
+                {course.instructor && <FactList items={[['강사', course.instructor]]} />}
+                {sortedMaterials.map((m) => (
+                  <div key={m.id} className="mt-2.5 first:mt-0">
+                    <FactList items={[[m.kind === 'main' ? '주교재' : '보조교재', <MaterialValue key={m.id} material={m} />]]} />
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {course.qualification && (
+            <Section id="qualification" title="자격 안내">
+              <QualificationInfo qualification={course.qualification} fee={course.fee} />
+            </Section>
+          )}
+
+          <Section id="fee" title="수강료와 환불">
+            <p className="break-keep text-body-lg text-ink-body">
+              수강료는 신청할 때 안내하는 계좌로 입금해요. 신청한 날부터 3일 안에 입금하지 않으면 신청이 자동으로 취소돼요.
             </p>
-          </>
-        ) : isLoggedIn ? (
-          <>
-            <Link
-              href={`/courses/${course.slug}/apply`}
-              className="flex h-[46px] items-center justify-center rounded-pill bg-pink-deep text-[14px] font-semibold text-white"
-            >
-              수강 신청하기
-            </Link>
-            {(myEnrollment?.status === 'rejected' || myEnrollment?.status === 'expired') && (
-              <p className="text-center text-[12px] text-n-6">
-                {myEnrollment.status === 'rejected' ? '반려된 신청이에요. 다시 신청할 수 있어요.' : '입금 기한이 지났어요. 다시 신청할 수 있어요.'}
-              </p>
+            {refundPolicy && (
+              <div>
+                <ButtonLink href="/legal/refund-policy" variant="secondary" size="md">
+                  환불정책 보기
+                </ButtonLink>
+              </div>
             )}
-          </>
-        ) : (
-          <Link
-            href={`/sign-in?redirect=/courses/${course.slug}`}
-            className="flex h-[46px] items-center justify-center rounded-pill bg-pink-deep text-[14px] font-semibold text-white"
-          >
-            로그인하고 신청하기
-          </Link>
-        )}
+          </Section>
+
+          {/* 모바일은 신청 카드 아래가 아니라 본문 끝에 둔다(Figma 201:380) */}
+          <div className="lg:hidden">
+            <PhoneCard />
+          </div>
+        </div>
       </div>
+
+      {view.action && (
+        <div data-bottom-bar className="sticky bottom-0 z-10 flex items-center gap-3.5 border-t border-line bg-white px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+          <p className="shrink-0 text-small text-ink-muted">
+            수강료
+            <strong className="block text-title-4 text-ink">{course.fee.toLocaleString('ko-KR')}원</strong>
+          </p>
+          <div className="min-w-0 flex-1 break-keep text-center">
+            <ApplyAction action={view.action} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

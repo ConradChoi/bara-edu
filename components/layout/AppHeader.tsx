@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { logout } from '@/app/actions/auth';
-import HeaderMenu from '@/components/layout/HeaderMenu';
 import LogoutForm from '@/components/layout/LogoutForm';
 import { FOCUS } from '@/components/ui/Button';
 import Logo from '@/components/ui/Logo';
+import MenuButton from '@/components/ui/MenuButton';
 import { UserIcon } from '@/components/ui/icons';
-import { siteConfig } from '@/data/site-config';
+import { phoneHref, siteConfig } from '@/data/site-config';
 import { getActiveCategoryTree } from '@/lib/supabase/queries';
 
 // 리뉴얼 머리글. 기준: docs/02-design/features/bara-edu-lms.renewal-1-foundation.md
@@ -29,7 +29,6 @@ async function getTopCategories(): Promise<{ id: string; name: string }[]> {
 
 export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
   const categories = await getTopCategories();
-  const tel = `tel:${siteConfig.phone.replace(/[^0-9]/g, '')}`;
 
   const categoryLinks = [{ id: '', name: '전체 강좌' }, ...categories].map((c) => (
     <li key={c.id}>
@@ -45,7 +44,7 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
         <div className="mx-auto flex max-w-[1248px] items-center justify-between px-6 text-small text-ink-body">
           <p>
             상담{' '}
-            <a href={tel} className={TOP_LINK}>
+            <a href={phoneHref} className={TOP_LINK}>
               {siteConfig.phone}
             </a>{' '}
             · {siteConfig.supportHours}
@@ -83,9 +82,9 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
             <span className="hidden lg:inline">마이페이지</span>
           </Link>
           <div className="lg:hidden">
-            <HeaderMenu
+            <MenuButton
               label="메뉴"
-              iconOnly
+              look="icon"
               buttonClassName={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-tag text-ink ${FOCUS}`}
               panelClassName="absolute inset-x-0 top-full max-h-[calc(100dvh-60px)] overflow-y-auto border-y border-line bg-white px-5 py-4 shadow-md"
             >
@@ -128,27 +127,27 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
                 </ul>
                 <p className="mt-3 border-t border-line px-3 pt-3 text-small text-ink-body">
                   상담{' '}
-                  <a href={tel} className={`${TOP_LINK} font-semibold`}>
+                  <a href={phoneHref} className={`${TOP_LINK} font-semibold`}>
                     {siteConfig.phone}
                   </a>
                   <br />
                   {siteConfig.supportHours}
                 </p>
               </nav>
-            </HeaderMenu>
+            </MenuButton>
           </div>
         </div>
       </div>
 
       <nav aria-label="주 메뉴" className="mx-auto hidden max-w-[1248px] flex-wrap items-center gap-x-8 px-6 lg:flex xl:gap-x-10">
         <div className="relative">
-          <HeaderMenu
+          <MenuButton
             label="전체 분야"
             buttonClassName={`inline-flex h-[60px] cursor-pointer items-center gap-2.5 whitespace-nowrap bg-brand-700 pl-5 pr-6 text-button text-white ${FOCUS}`}
             panelClassName="absolute left-0 top-full z-10 w-[260px] rounded-b-card border border-line bg-white p-2 shadow-md"
           >
             <ul>{categoryLinks}</ul>
-          </HeaderMenu>
+          </MenuButton>
         </div>
         {categories.slice(0, NAV_CATEGORY_LIMIT).map((c, i) => (
           <Link key={c.id} href={`/courses?category=${c.id}`} className={i < 3 ? NAV_LINK : `${NAV_LINK} max-xl:hidden`}>

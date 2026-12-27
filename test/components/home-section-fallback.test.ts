@@ -8,6 +8,7 @@ const q = vi.hoisted(() => ({
   getActiveCategoryTree: vi.fn(),
   getPublicCourses: vi.fn(),
   getApprovedSeatsTaken: vi.fn(),
+  getLessonCounts: vi.fn(),
   getLegalDocument: vi.fn(),
 }));
 vi.mock('@/lib/supabase/queries', () => q);
@@ -26,6 +27,7 @@ beforeEach(() => {
   q.getActiveCategoryTree.mockResolvedValue([]);
   q.getPublicCourses.mockResolvedValue([]);
   q.getApprovedSeatsTaken.mockResolvedValue({});
+  q.getLessonCounts.mockResolvedValue({});
   q.getLegalDocument.mockResolvedValue(null);
 });
 afterEach(() => vi.restoreAllMocks());

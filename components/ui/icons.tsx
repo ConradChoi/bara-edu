@@ -35,3 +35,11 @@ export function CloseIcon({ className = 'h-6 w-6' }: IconProps) {
     </svg>
   );
 }
+
+export function ChevronDownIcon({ className = 'h-6 w-6' }: IconProps) {
+  return (
+    <svg {...BASE} strokeWidth={2} className={className}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}

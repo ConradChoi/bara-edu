@@ -1,46 +1,51 @@
 import Link from 'next/link';
-import Badge from '@/components/courses/Badge';
-import { formatDateRangeDisplay } from '@/lib/kst';
+import { FOCUS } from '@/components/ui/Button';
+import { LogoMark } from '@/components/ui/Logo';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { getRecruitState, RECRUIT_LABEL, RECRUIT_TONE } from '@/lib/recruit';
-import type { Course, CourseScheduleType } from '@/lib/types';
+import type { Course } from '@/lib/types';
 
-const SCHEDULE_TYPE_LABEL: Record<CourseScheduleType, string> = { weekday: '평일반', weekend: '주말반', both: '평일+주말반' };
-
+// 강좌 카드. 768px 미만은 그림이 왼쪽에 오는 가로형, 이상은 세로형이다.
+// 강좌 사진 등록 기능이 생기기 전까지 그림 자리에는 분야 이름을 넣는다(renewal-2-courses.md).
 export default function CourseCard({
   course,
   categoryName,
   isFull,
+  lessonCount,
 }: {
   course: Course;
   categoryName?: string;
   isFull: boolean;
+  lessonCount?: number;
 }) {
-  const dateRange = formatDateRangeDisplay(course.startDate, course.endDate);
   const state = getRecruitState(course, isFull);
+  const facts = [
+    lessonCount ? `${lessonCount}강` : null,
+    course.totalHours != null ? `${course.totalHours}시간` : null,
+    `정원 ${course.seats}명`,
+  ].filter(Boolean);
 
   return (
-    <Link
-      href={`/courses/${course.slug}`}
-      className="flex flex-col gap-3 rounded-lg border border-n-3 bg-n-0 p-5 shadow-sm transition hover:shadow-md"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={RECRUIT_TONE[state]}>{RECRUIT_LABEL[state]}</Badge>
-        {categoryName && <Badge tone="neutral">{categoryName}</Badge>}
-        {course.governmentSupport && <Badge tone="info">정부지원</Badge>}
-        {course.scheduleType && <Badge tone="neutral">{SCHEDULE_TYPE_LABEL[course.scheduleType]}</Badge>}
-      </div>
-      <h2 className="text-[16px] font-semibold text-n-9">{course.title}</h2>
-      <p className="line-clamp-2 text-[13px] text-n-6">{course.description}</p>
-      {dateRange && <p className="text-[12.5px] text-n-6">{dateRange}</p>}
-      {state !== 'recruiting' && course.nextRecruitNote && (
-        <p className="text-[12.5px] text-n-7">다음 모집: {course.nextRecruitNote}</p>
-      )}
-      <div className="mt-auto flex items-center justify-between text-[13px] text-n-7">
-        <span>
-          {course.instructor}
-          {course.totalHours != null && ` · 총 ${course.totalHours}시간`}
+    <Link href={`/courses/${course.slug}`} className={`group flex gap-3.5 rounded-card md:flex-col md:gap-[18px] ${FOCUS}`}>
+      <span
+        aria-hidden="true"
+        className="relative flex h-[104px] w-[104px] shrink-0 items-end overflow-hidden rounded-control bg-brand-100 p-2.5 text-small-strong text-brand-700 transition-colors group-hover:bg-brand-200/60 min-[360px]:w-[124px] md:h-[232px] md:w-full md:rounded-card md:p-6 md:text-title-3"
+      >
+        <LogoMark className="absolute -right-4 -top-4 h-[76px] w-[76px] opacity-15 md:-right-8 md:-top-8 md:h-[190px] md:w-[190px]" />
+        <span className="relative line-clamp-2 break-keep">{categoryName}</span>
+      </span>
+      <div className="flex min-w-0 flex-col items-start gap-[3px] md:gap-1.5">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <StatusBadge tone={RECRUIT_TONE[state]}>{RECRUIT_LABEL[state]}</StatusBadge>
+          {categoryName && <span className="text-body text-ink-muted max-md:sr-only">{categoryName}</span>}
+          {course.governmentSupport && <StatusBadge tone="neutral">정부지원</StatusBadge>}
         </span>
-        <span className="font-semibold text-indigo">{course.fee.toLocaleString('ko-KR')}원</span>
+        <h2 className="break-keep text-title-4 text-ink group-hover:text-brand-700 md:text-title-3">{course.title}</h2>
+        <span className="text-small text-ink-muted md:text-body">{facts.join(' · ')}</span>
+        {state !== 'recruiting' && course.nextRecruitNote && (
+          <span className="text-small text-ink-body">다음 모집: {course.nextRecruitNote}</span>
+        )}
+        <span className="text-title-4 text-ink md:text-[20px]">{course.fee.toLocaleString('ko-KR')}원</span>
       </div>
     </Link>
   );

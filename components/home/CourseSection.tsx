@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import CourseCard from '@/components/courses/CourseCard';
-import { getActiveCategoryTree, getApprovedSeatsTaken, getPublicCourses } from '@/lib/supabase/queries';
+import { getActiveCategoryTree, getApprovedSeatsTaken, getLessonCounts, getPublicCourses } from '@/lib/supabase/queries';
 
 type SectionData = {
   courses: Awaited<ReturnType<typeof getPublicCourses>>;
   categories: Awaited<ReturnType<typeof getActiveCategoryTree>>;
   seatsTaken: Awaited<ReturnType<typeof getApprovedSeatsTaken>>;
+  lessonCounts: Awaited<ReturnType<typeof getLessonCounts>>;
 };
 
 export default async function CourseSection() {
@@ -15,8 +16,9 @@ export default async function CourseSection() {
   try {
     const [allCourses, categories] = await Promise.all([getPublicCourses(), getActiveCategoryTree()]);
     const courses = allCourses.slice(0, 6);
-    const seatsTaken = await getApprovedSeatsTaken(courses.map((c) => c.id));
-    data = { courses, categories, seatsTaken };
+    const ids = courses.map((c) => c.id);
+    const [seatsTaken, lessonCounts] = await Promise.all([getApprovedSeatsTaken(ids), getLessonCounts(ids)]);
+    data = { courses, categories, seatsTaken, lessonCounts };
   } catch (err) {
     unstable_rethrow(err);
     console.error('[home] course section failed', err);
@@ -35,18 +37,18 @@ export default async function CourseSection() {
               href="/courses"
               className="inline-flex h-11 items-center justify-center rounded-pill border border-n-3 px-6 text-[14px] font-semibold text-indigo hover:border-indigo"
             >
-              강좌안내에서 보기
+              전체 강좌 보기
             </Link>
           </div>
         ) : data.courses.length === 0 ? (
           <p className="mt-16 text-center text-[16px] text-n-6">강좌를 준비하고 있어요. 곧 새로운 소식으로 찾아뵐게요.</p>
         ) : (
           <>
-            <div className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-2 md:gap-x-6 md:gap-y-10 lg:grid-cols-3">
               {data.courses.map((course) => {
                 const categoryName = data.categories.find((c) => c.id === course.categoryId)?.name;
                 const isFull = (data.seatsTaken[course.id] ?? 0) >= course.seats;
-                return <CourseCard key={course.id} course={course} categoryName={categoryName} isFull={isFull} />;
+                return <CourseCard key={course.id} course={course} categoryName={categoryName} isFull={isFull} lessonCount={data.lessonCounts[course.id]} />;
               })}
             </div>
             <div className="mt-10 flex justify-center">

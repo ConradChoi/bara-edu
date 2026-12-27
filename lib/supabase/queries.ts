@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { createClient } from '@/lib/db/server';
 import type { BankAccount, Category, Course, CourseQualification, CourseMaterial, CourseMaterialKind, EnrollmentStatus, LessonMode } from '@/lib/types';
 
@@ -176,6 +177,26 @@ export type PublicLessonPreview = {
   hasQuiz: boolean;
   hasAssignment: boolean;
 };
+
+// 강좌 카드의 강의 수. 등록된 강의가 없는 강좌는 결과에 없다.
+// 덧붙이는 정보라 조회가 실패해도 목록은 보여 준다(강의 수만 빠진다).
+export async function getLessonCounts(courseIds: string[]): Promise<Record<string, number>> {
+  if (courseIds.length === 0) return {};
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from('lessons').select('course_id').in('course_id', courseIds);
+    if (error) throw new Error(error.message);
+
+    return (data as { course_id: string }[]).reduce<Record<string, number>>((acc, row) => {
+      acc[row.course_id] = (acc[row.course_id] ?? 0) + 1;
+      return acc;
+    }, {});
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error('[courses] lesson count lookup failed', err);
+    return {};
+  }
+}
 
 export async function getPublicLessonsForCourse(courseId: string): Promise<PublicLessonPreview[]> {
   const supabase = await createClient();
@@ -380,7 +401,8 @@ export type LegalDocument = { slug: string; title: string; content: string; vers
 // (대표 요청, 2026-09-15: "이전 버전을 select해서 볼 수가 없다" — 지금까지는 게시 즉시
 // 이전 버전이 완전히 사라지는 것처럼 보였는데, 실제로는 is_published만 false로 바뀌고
 // 행 자체는 남아있었다. 조회 경로가 없었을 뿐이다.)
-export async function getLegalDocument(slug: string, version?: number): Promise<LegalDocument | null> {
+// 바닥글과 본문이 같은 문서를 함께 찾으므로 요청마다 한 번만 조회한다(React cache).
+export const getLegalDocument = cache(async (slug: string, version?: number): Promise<LegalDocument | null> => {
   const supabase = await createClient();
   let query = supabase.from('legal_documents').select('slug, title, content, version').eq('slug', slug);
   query = version ? query.eq('version', version).not('published_at', 'is', null) : query.eq('is_published', true);
@@ -388,7 +410,7 @@ export async function getLegalDocument(slug: string, version?: number): Promise<
   const { data, error } = await query.order('version', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   return data as LegalDocument | null;
-}
+});
 
 export type LegalDocumentVersionMeta = { version: number; publishedAt: string; isCurrent: boolean };
 

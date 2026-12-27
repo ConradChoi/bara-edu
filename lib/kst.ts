@@ -30,6 +30,15 @@ export function formatKstDisplay(iso: string | null | undefined): string | null 
   return date.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' });
 }
 
+// "2026년 12월 31일 오전 3:00". 오전·오후는 직접 붙인다 — toLocaleString은 서버 Node 버전에 따라 "AM"으로 나온다.
+export function formatKstDateTime(iso: string): string {
+  const [h, m] = new Date(iso)
+    .toLocaleTimeString('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' })
+    .split(':');
+  const hour = Number(h);
+  return `${formatDateOnlyDisplay(toKstDateKey(iso))} ${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${m}`;
+}
+
 // courses.start_date 같은 순수 날짜("YYYY-MM-DD", 시간 없음) 표시용. new Date(str)로
 // 파싱하면 UTC 자정으로 해석되어 toLocaleDateString()이 서버 타임존에 따라 하루
 // 밀려 보일 수 있다 — Date 객체를 아예 거치지 않고 문자열만 잘라 조립한다
@@ -51,6 +60,11 @@ export function formatDateRangeDisplay(startDateStr: string | null | undefined, 
   if (start) return `${start} 개강`;
   if (end) return `${end} 개강`;
   return null;
+}
+
+// 끝난 기수인지(종료일 다음 날부터). 날짜는 "YYYY-MM-DD"라 문자열로 비교한다.
+export function isPastDate(dateStr: string | null, today = toKstDateKey(new Date().toISOString())): boolean {
+  return dateStr !== null && dateStr < today;
 }
 
 // 오늘(KST) 자정을 UTC 기준 ISO 문자열로 반환. 서버(Amplify SSR)는 UTC로 뜨므로

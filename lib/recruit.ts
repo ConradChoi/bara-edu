@@ -1,4 +1,5 @@
 import { toKstDateKey } from '@/lib/kst';
+import type { StatusTone } from '@/components/ui/StatusBadge';
 import type { Course, RecruitStatus } from '@/lib/types';
 
 // 강좌의 모집 상태 판정. 규칙: docs/02-design/features/bara-edu-lms.recruit-qualification.md
@@ -14,13 +15,20 @@ export const RECRUIT_LABEL: Record<RecruitState, string> = {
   full: '정원 마감',
 };
 
-export const RECRUIT_TONE: Record<RecruitState, 'neutral' | 'info' | 'warning' | 'danger'> = {
-  recruiting: 'info',
-  'preparing-next': 'warning',
-  'preparing-first': 'warning',
+export const RECRUIT_TONE: Record<RecruitState, StatusTone> = {
+  recruiting: 'positive',
+  'preparing-next': 'brand',
+  'preparing-first': 'caution',
   closed: 'neutral',
-  full: 'danger',
+  full: 'negative',
 };
+
+// 강좌 목록의 「모집 상태」 고르기(?recruit=)
+export const RECRUIT_FILTERS = [
+  { key: 'open', label: '모집 중', states: ['recruiting'] },
+  { key: 'preparing', label: '준비 중', states: ['preparing-next', 'preparing-first'] },
+  { key: 'closed', label: '마감', states: ['closed', 'full'] },
+] satisfies { key: string; label: string; states: RecruitState[] }[];
 
 const todayKst = () => toKstDateKey(new Date().toISOString());
 
