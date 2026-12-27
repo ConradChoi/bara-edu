@@ -150,3 +150,14 @@ test('잠금: 강좌 행이 다른 트랜잭션에 잠겨 있으면 신청은 �
     client.release();
   }
 });
+
+test('모집 준비 중·모집 마감·종료일(KST)이 지난 강좌는 closed, 종료일 당일은 ok', async () => {
+  const u = await user();
+  const kst = (days: number) => q("select ((now() at time zone 'Asia/Seoul')::date + $1::int)::text as d", [days]).then((r) => r[0].d as string);
+  for (const [status, end, expected] of [['preparing', null, 'closed'], ['closed', null, 'closed'], ['open', await kst(-1), 'closed'], ['open', await kst(0), 'ok']] as const) {
+    const c = await course();
+    await q('update courses set recruit_status = $2, end_date = $3 where id = $1', [c, status, end]);
+    expect(await result(u.token, c), `${status} ${end}`).toBe(expected);
+    expect(await rows(u.id, c)).toHaveLength(expected === 'ok' ? 1 : 0);
+  }
+});

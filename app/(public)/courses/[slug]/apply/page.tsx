@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { applyToCourse } from '@/app/actions/enrollment';
 import BankAccountList from '@/components/enrollment/BankAccountList';
+import { getRecruitState } from '@/lib/recruit';
 import { getApprovedSeatsTaken, getCourseBySlug, getMyContactInfo, getMyEnrollmentForCourse } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/db/server';
 import { siteConfig } from '@/data/site-config';
@@ -45,8 +46,8 @@ export default async function ApplyConfirmPage({
   const isFull = (seatsTaken[course.id] ?? 0) >= course.seats;
   const isActive = myEnrollment?.status === 'approved' || myEnrollment?.status === 'pending';
 
-  // 마감됐거나 이미 신청/수강 중이면 상세 화면(마감 배지, 입금 안내 등)으로 돌려보낸다.
-  if (isFull || isActive) redirect(`/courses/${slug}`);
+  // 모집 중이 아니거나 이미 신청/수강 중이면 상세 화면(마감 배지, 입금 안내 등)으로 돌려보낸다.
+  if (getRecruitState(course, isFull) !== 'recruiting' || isActive) redirect(`/courses/${slug}`);
 
   return (
     <div className="mx-auto max-w-[480px] px-6 py-10">

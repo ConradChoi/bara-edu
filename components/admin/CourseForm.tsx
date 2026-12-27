@@ -21,7 +21,8 @@ export default function CourseForm({
 }) {
   const [level1, setLevel1] = useState<Category | null>(null);
   const [examEnabled, setExamEnabled] = useState(defaultValues?.requiresExam ?? false);
-  const showExamBlock = level1?.isCertification === true;
+  const [qualificationEnabled, setQualificationEnabled] = useState(Boolean(defaultValues?.qualification));
+  const isCertificationCategory = level1?.isCertification === true;
 
   // 카테고리를 자격증→일반→자격증으로 왕복하면 시험 설정 fieldset은 언마운트·재마운트되지만
   // examEnabled state는 CourseForm(부모)이 들고 있어 그대로 유지된다 — 체크박스는
@@ -32,6 +33,7 @@ export default function CourseForm({
     setLevel1(category);
     if (category?.isCertification) {
       setExamEnabled(defaultValues?.requiresExam ?? false);
+      setQualificationEnabled(Boolean(defaultValues?.qualification));
     }
   }
 
@@ -84,7 +86,7 @@ export default function CourseForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
-          상태
+          공개 상태
           <select
             name="status"
             defaultValue={defaultValues?.status ?? 'upcoming'}
@@ -94,6 +96,31 @@ export default function CourseForm({
             <option value="active">진행중</option>
             <option value="closed">비활성</option>
           </select>
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+          모집 상태
+          <select
+            name="recruitStatus"
+            defaultValue={defaultValues?.recruitStatus ?? 'open'}
+            className="h-10 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]"
+          >
+            <option value="open">모집 중 (신청 받음, 종료일이 지나면 자동 마감)</option>
+            <option value="preparing">모집 준비 중 (강좌는 보이고 신청은 막음)</option>
+            <option value="closed">모집 마감 (강좌는 보이고 신청은 막음)</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+          다음 모집 안내(선택, 모집 중이 아닐 때 보여요)
+          <input
+            name="nextRecruitNote"
+            maxLength={100}
+            defaultValue={defaultValues?.nextRecruitNote ?? undefined}
+            placeholder="예: 2027년 3월 모집 예정"
+            className="h-10 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]"
+          />
         </label>
       </div>
 
@@ -182,7 +209,7 @@ export default function CourseForm({
         수강신청 시 주소·자격증 사진 필수 입력 (자격과정이 아니면 체크 해제)
       </label>
 
-      {showExamBlock && (
+      {isCertificationCategory && (
         <fieldset className="flex flex-col gap-3 rounded-lg border border-n-3 bg-n-1 p-4">
           <label className="flex items-center gap-2 text-[12.5px] text-n-7">
             <input
@@ -216,6 +243,77 @@ export default function CourseForm({
                   min={1}
                   required
                   defaultValue={defaultValues?.examMaxAttempts ?? 3}
+                  className="h-10 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
+                />
+              </label>
+            </div>
+          )}
+        </fieldset>
+      )}
+
+      {isCertificationCategory && (
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-n-3 bg-n-1 p-4">
+          <label className="flex items-center gap-2 text-[12.5px] text-n-7">
+            <input
+              type="checkbox"
+              name="hasQualification"
+              checked={qualificationEnabled}
+              onChange={(e) => setQualificationEnabled(e.target.checked)}
+              className="h-4 w-4"
+            />
+            강좌 화면에 자격 안내 보이기 (체크를 끄고 저장하면 아래 내용이 지워져요)
+          </label>
+          {qualificationEnabled && (
+            <div className="grid grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+                자격 이름
+                <input
+                  name="qualificationName"
+                  required
+                  maxLength={100}
+                  defaultValue={defaultValues?.qualification?.name}
+                  className="h-10 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+                자격 종류
+                <select
+                  name="qualificationType"
+                  defaultValue={defaultValues?.qualification?.type ?? 'registered'}
+                  className="h-10 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
+                >
+                  <option value="registered">등록민간자격 (국가공인 아님)</option>
+                  <option value="certified">공인민간자격</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+                등록번호 또는 공인번호
+                <input
+                  name="qualificationNumber"
+                  required
+                  maxLength={100}
+                  defaultValue={defaultValues?.qualification?.number}
+                  className="h-10 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+                관리기관
+                <input
+                  name="qualificationIssuer"
+                  required
+                  maxLength={100}
+                  defaultValue={defaultValues?.qualification?.issuer}
+                  className="h-10 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
+                자격증 발급비(원, 선택. 무료면 0)
+                <input
+                  name="qualificationIssueFee"
+                  type="number"
+                  min={0}
+                  max={100000000}
+                  defaultValue={defaultValues?.qualification?.issueFee ?? undefined}
                   className="h-10 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
                 />
               </label>

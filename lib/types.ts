@@ -39,6 +39,17 @@ export interface Category {
 
 export type CourseStatus = 'active' | 'upcoming' | 'closed';
 
+export type RecruitStatus = 'open' | 'preparing' | 'closed'; // 신청 가능 여부. 공개 여부(CourseStatus)와 별개
+
+// 자격 정보. 네 항목이 모두 입력된 강좌만 값이 있다(DB 제약 courses_qualification_check).
+export interface CourseQualification {
+  name: string;
+  type: 'registered' | 'certified'; // 등록민간자격 / 공인민간자격
+  number: string;
+  issuer: string;
+  issueFee: number | null; // 자격증 발급비(원), 미입력 시 null
+}
+
 export type CourseScheduleType = 'weekday' | 'weekend' | 'both';
 
 export interface Course {
@@ -57,6 +68,9 @@ export interface Course {
   requiresCertificateInfo: boolean; // 수강신청 시 주소·사진(자격증 발급용) 필수 요구 여부
   governmentSupport: boolean;
   status: CourseStatus;
+  recruitStatus: RecruitStatus;
+  nextRecruitNote: string | null; // 다음 모집 안내 문구(예: "2027년 3월 모집 예정")
+  qualification: CourseQualification | null;
   requiresExam: boolean; // 자격시험 응시 필요 여부(F-ADMC-7). 1Depth 카테고리가 자격증일 때만 true 허용
   examPassScore: number | null; // 합격 기준(%), requiresExam=true일 때만 값 존재
   examMaxAttempts: number | null; // 최대 응시 횟수, requiresExam=true일 때만 값 존재

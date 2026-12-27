@@ -3,8 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { shareDescription } from '@/lib/seo/open-graph';
 import Badge from '@/components/courses/Badge';
+import QualificationInfo from '@/components/courses/QualificationInfo';
 import PaymentGuide from '@/components/enrollment/PaymentGuide';
+import { siteConfig } from '@/data/site-config';
 import { formatDateRangeDisplay } from '@/lib/kst';
+import { getRecruitState, RECRUIT_LABEL, RECRUIT_TONE, type RecruitState } from '@/lib/recruit';
 import {
   getActiveCategoryTree,
   getApprovedSeatsTaken,
@@ -18,6 +21,13 @@ import type { CourseScheduleType, LessonMode } from '@/lib/types';
 
 const LESSON_MODE_LABEL: Record<LessonMode, string> = { video: '영상', online: '온라인', offline: '오프라인' };
 const SCHEDULE_TYPE_LABEL: Record<CourseScheduleType, string> = { weekday: '평일반', weekend: '주말반', both: '평일+주말반' };
+
+const NOT_RECRUITING_MESSAGE: Record<Exclude<RecruitState, 'recruiting'>, string> = {
+  'preparing-next': '다음 모집을 준비하고 있어요.',
+  'preparing-first': '개강을 준비하고 있어요.',
+  closed: '이번 모집은 마감되었어요.',
+  full: '정원이 마감되었어요.',
+};
 
 export async function generateMetadata({
   params,
@@ -63,16 +73,16 @@ export default async function CourseDetailPage({
 
   const categoryName = categories.find((c) => c.id === course.categoryId)?.name;
   const isFull = (seatsTaken[course.id] ?? 0) >= course.seats;
+  const state = getRecruitState(course, isFull);
   const isLoggedIn = Boolean(user);
 
   return (
     <div className="mx-auto max-w-[720px] px-6 py-10">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={RECRUIT_TONE[state]}>{RECRUIT_LABEL[state]}</Badge>
         {categoryName && <Badge tone="neutral">{categoryName}</Badge>}
         {course.governmentSupport && <Badge tone="info">정부지원</Badge>}
         {course.scheduleType && <Badge tone="neutral">{SCHEDULE_TYPE_LABEL[course.scheduleType]}</Badge>}
-        {course.status === 'upcoming' && <Badge tone="warning">개강예정</Badge>}
-        {isFull && <Badge tone="danger">마감</Badge>}
       </div>
 
       <h1 className="mt-4 text-[24px] font-semibold text-n-9">{course.title}</h1>
@@ -171,6 +181,8 @@ export default async function CourseDetailPage({
         </div>
       )}
 
+      {course.qualification && <QualificationInfo qualification={course.qualification} fee={course.fee} />}
+
       <div className="mt-10 flex flex-col gap-2 border-t border-n-3 pt-6">
         {myEnrollment?.status === 'approved' ? (
           <Link
@@ -181,16 +193,25 @@ export default async function CourseDetailPage({
           </Link>
         ) : myEnrollment?.status === 'pending' ? (
           <PaymentGuide paymentDueAt={myEnrollment.paymentDueAt} />
-        ) : isFull ? (
+        ) : state !== 'recruiting' ? (
           <>
             <button
               type="button"
               disabled
               className="h-[46px] rounded-pill bg-n-3 text-[14px] font-semibold text-n-6 disabled:cursor-not-allowed"
             >
-              수강 신청하기
+              {RECRUIT_LABEL[state]}
             </button>
-            <p className="text-center text-[12px] text-n-6">정원이 마감되었어요. 다른 강좌도 둘러보세요.</p>
+            <p className="text-center text-[13px] text-n-7">{NOT_RECRUITING_MESSAGE[state]}</p>
+            {course.nextRecruitNote && (
+              <p className="text-center text-[13px] font-medium text-n-9">다음 모집: {course.nextRecruitNote}</p>
+            )}
+            <p className="text-center text-[13px] text-n-7">
+              문의{' '}
+              <a href={`tel:${siteConfig.phone}`} className="font-medium text-indigo underline">
+                {siteConfig.phone}
+              </a>
+            </p>
           </>
         ) : isLoggedIn ? (
           <>

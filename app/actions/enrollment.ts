@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { getApprovedSeatsTaken } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/db/server';
+import { isRecruiting } from '@/lib/recruit';
 import { applyEnrollment } from '@/lib/db/enrollment';
 import { uploadMemberPhoto } from '@/lib/db/storage';
 
@@ -34,7 +35,7 @@ export async function applyToCourse(courseId: string, slug: string, formData: Fo
   // 설정을 바꿔도 안전하게 반영되도록 한다 — 이후 정원/상태 재검증에도 이 조회를 재사용한다.
   const { data: course } = await supabase
     .from('courses')
-    .select('status, seats, requires_certificate_info')
+    .select('status, seats, requires_certificate_info, recruit_status, end_date')
     .eq('id', courseId)
     .maybeSingle();
   if (!course) redirect(`/courses/${slug}`);
@@ -52,7 +53,7 @@ export async function applyToCourse(courseId: string, slug: string, formData: Fo
   const isActive = existing && (existing.status === 'approved' || (existing.status === 'pending' && !isOverdue));
   if (isActive) redirect(`/courses/${slug}`);
 
-  if (!['active', 'upcoming'].includes(course!.status)) redirect(`/courses/${slug}`);
+  if (!['active', 'upcoming'].includes(course!.status) || !isRecruiting(course!.recruit_status, course!.end_date)) redirect(`/courses/${slug}`);
   const seatsTaken = await getApprovedSeatsTaken([courseId]);
   if ((seatsTaken[courseId] ?? 0) >= course!.seats) redirect(`/courses/${slug}`);
 

@@ -18,7 +18,12 @@ export const enrollmentsApply = defineOp({
     const p = await tx.query<{ status: string }>('select status from profiles where id = $1 for share', [userId]);
     if (p.rows[0]?.status !== 'active') return { result: 'inactive' };
 
-    const c = await tx.query<{ status: string; seats: number }>('select status, seats from courses where id = $1 for update', [courseId]);
+    const c = await tx.query<{ status: string; seats: number; recruiting: boolean }>(
+      `select status, seats,
+              (recruit_status = 'open' and (end_date is null or end_date >= (now() at time zone 'Asia/Seoul')::date)) as recruiting
+         from courses where id = $1 for update`,
+      [courseId],
+    );
     if (c.rowCount === 0) return { result: 'course_not_found' };
     const course = c.rows[0];
 
@@ -29,7 +34,7 @@ export const enrollmentsApply = defineOp({
     const existing = e.rows[0];
     if (existing && (existing.status === 'approved' || (existing.status === 'pending' && !existing.overdue))) return { result: 'already_active' };
 
-    if (!['active', 'upcoming'].includes(course.status)) return { result: 'closed' };
+    if (!['active', 'upcoming'].includes(course.status) || !course.recruiting) return { result: 'closed' };
     const taken = await tx.query<{ n: number }>("select count(*)::int as n from enrollments where course_id = $1 and status = 'approved'", [courseId]);
     if (taken.rows[0].n >= course.seats) return { result: 'full' };
 

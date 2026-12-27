@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/db/server';
-import type { BankAccount, Category, Course, CourseMaterial, CourseMaterialKind, EnrollmentStatus, LessonMode } from '@/lib/types';
+import type { BankAccount, Category, Course, CourseQualification, CourseMaterial, CourseMaterialKind, EnrollmentStatus, LessonMode } from '@/lib/types';
 
 type CategoryRow = {
   id: string;
@@ -28,7 +28,7 @@ function mapCategory(row: CategoryRow): Category {
 // 때마다(total_hours/start_date/end_date/schedule_type/requires_certificate_info/
 // requires_exam 등) 세 파일을 전부 손으로 동기화해야 했다(반복 지적된 기술부채, 2026-09-10 해소).
 export const COURSE_COLUMNS =
-  'id, slug, title, category_id, description, instructor, fee, seats, total_hours, start_date, end_date, schedule_type, requires_certificate_info, government_support, status, requires_exam, exam_pass_score, exam_max_attempts';
+  'id, slug, title, category_id, description, instructor, fee, seats, total_hours, start_date, end_date, schedule_type, requires_certificate_info, government_support, status, requires_exam, exam_pass_score, exam_max_attempts, recruit_status, next_recruit_note, qualification_name, qualification_type, qualification_number, qualification_issuer, qualification_issue_fee';
 
 export type CourseRow = {
   id: string;
@@ -49,6 +49,13 @@ export type CourseRow = {
   requires_exam: boolean;
   exam_pass_score: number | null;
   exam_max_attempts: number | null;
+  recruit_status: Course['recruitStatus'];
+  next_recruit_note: string | null;
+  qualification_name: string | null;
+  qualification_type: CourseQualification['type'] | null;
+  qualification_number: string | null;
+  qualification_issuer: string | null;
+  qualification_issue_fee: number | null;
 };
 
 export function mapCourseRow(row: CourseRow): Course {
@@ -71,6 +78,18 @@ export function mapCourseRow(row: CourseRow): Course {
     requiresCertificateInfo: row.requires_certificate_info,
     governmentSupport: row.government_support,
     status: row.status,
+    recruitStatus: row.recruit_status,
+    nextRecruitNote: row.next_recruit_note,
+    qualification:
+      row.qualification_name && row.qualification_type && row.qualification_number && row.qualification_issuer
+        ? {
+            name: row.qualification_name,
+            type: row.qualification_type,
+            number: row.qualification_number,
+            issuer: row.qualification_issuer,
+            issueFee: row.qualification_issue_fee,
+          }
+        : null,
   };
 }
 

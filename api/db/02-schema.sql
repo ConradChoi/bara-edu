@@ -2485,4 +2485,23 @@ $$;
 
 revoke execute on function public.delete_my_diagnosis_result(uuid, boolean) from bara_edu_anon;
 
+-- courses 모집 상태·자격 정보(2026-12-28). 공개 여부(status)와 신청 가능 여부(recruit_status)를 나눈다.
+-- 근거: docs/02-design/features/bara-edu-lms.recruit-qualification.md
+alter table courses add column if not exists recruit_status text not null default 'open';
+alter table courses add column if not exists next_recruit_note text;
+alter table courses add column if not exists qualification_name text;
+alter table courses add column if not exists qualification_type text;
+alter table courses add column if not exists qualification_number text;
+alter table courses add column if not exists qualification_issuer text;
+alter table courses add column if not exists qualification_issue_fee integer;
+
+alter table courses drop constraint if exists courses_recruit_status_check;
+alter table courses add constraint courses_recruit_status_check check (recruit_status in ('open', 'preparing', 'closed'));
+alter table courses drop constraint if exists courses_qualification_check;
+alter table courses add constraint courses_qualification_check check (
+  num_nonnulls(qualification_name, qualification_type, qualification_number, qualification_issuer) in (0, 4)
+  and (qualification_type is null or qualification_type in ('registered', 'certified'))
+  and (qualification_issue_fee is null or qualification_issue_fee >= 0)
+);
+
 reset role;

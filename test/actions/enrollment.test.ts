@@ -69,7 +69,7 @@ beforeEach(() => {
   applyEnrollment.mockClear();
   applyResult = 'ok';
   profile = { status: 'active', address: '서울', photo_path: 'u1/photo' };
-  course = { status: 'active', seats: 10, requires_certificate_info: true };
+  course = { status: 'active', seats: 10, requires_certificate_info: true, recruit_status: 'open', end_date: null };
   existing = null;
   handlers = {
     'select:profiles': () => ok(profile),
@@ -137,9 +137,9 @@ test.each([
 
 test('모집 상태가 아니거나(closed) 정원이 찼으면 사진·프로필·API 쓰기 전에 거절', async () => {
   const input = () => form({ agree: 'on', address: '새 주소', photo: photo() });
-  course = { status: 'closed', seats: 10, requires_certificate_info: true };
+  course = { status: 'closed', seats: 10, requires_certificate_info: true, recruit_status: 'open', end_date: null };
   expect(await run(input())).toBe(`REDIRECT:/courses/${SLUG}`);
-  course = { status: 'active', seats: 2, requires_certificate_info: true };
+  course = { status: 'active', seats: 2, requires_certificate_info: true, recruit_status: 'open', end_date: null };
   seatsTaken = { [CID]: 2 };
   expect(await run(input())).toBe(`REDIRECT:/courses/${SLUG}`);
   expect(applyCalls()).toBe(0);
@@ -147,7 +147,7 @@ test('모집 상태가 아니거나(closed) 정원이 찼으면 사진·프로�
   expect(wrote()).toHaveLength(0);
   seatsTaken = { [CID]: 1 };
   await run(form({ agree: 'on' }));
-  course = { status: 'upcoming', seats: 5, requires_certificate_info: false };
+  course = { status: 'upcoming', seats: 5, requires_certificate_info: false, recruit_status: 'open', end_date: null };
   seatsTaken = {};
   await run();
   expect(applyCalls()).toBe(2);
@@ -169,7 +169,7 @@ test('API의 최종 판단: closed·full·already_active·course_not_found는 �
 });
 
 test('자격증 정보가 필요 없는 강좌는 주소·사진을 묻지 않는다', async () => {
-  course = { status: 'active', seats: 10, requires_certificate_info: false };
+  course = { status: 'active', seats: 10, requires_certificate_info: false, recruit_status: 'open', end_date: null };
   profile = { status: 'active', address: null, photo_path: null };
   expect(await run()).toBe(`REDIRECT:/courses/${SLUG}`);
   expect(applyCalls()).toBe(1);
@@ -220,5 +220,14 @@ test('사진 오류 매핑: too-large, invalid, failed(→photo-failed)', async 
 test('프로필 갱신 실패 → conflict, 신청은 하지 않는다', async () => {
   handlers['update:profiles'] = () => fail;
   expect(await run(form({ agree: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=conflict`);
+  expect(applyCalls()).toBe(0);
+});
+
+test('모집 준비 중·모집 마감·종료일이 지난 강좌는 저장 없이 강좌 페이지로 돌려보낸다', async () => {
+  for (const patch of [{ recruit_status: 'preparing' }, { recruit_status: 'closed' }, { end_date: '2020-01-01' }]) {
+    course = { status: 'active', seats: 10, requires_certificate_info: true, recruit_status: 'open', end_date: null, ...patch };
+    expect(await run(form({ agree: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}`);
+  }
+  expect(writes('profiles')).toHaveLength(0);
   expect(applyCalls()).toBe(0);
 });

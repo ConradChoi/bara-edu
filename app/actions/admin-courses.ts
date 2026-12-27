@@ -5,12 +5,14 @@ import { requireAdminClient } from '@/lib/supabase/require-admin';
 import { getCertificateCountsByCourse, getEnrollmentCountsByCourse } from '@/lib/supabase/admin-queries';
 import { parseKstDatetimeLocal } from '@/lib/kst';
 import type { DbClient } from '@/lib/db/server';
-import type { CourseScheduleType, CourseStatus } from '@/lib/types';
+import type { CourseQualification, CourseScheduleType, CourseStatus, RecruitStatus } from '@/lib/types';
 
 // 강좌 관리 (F-ADMC-1~4). category_id/course_id FK에 ON DELETE 절이 없어 참조가 있는
 // 상태로 삭제를 시도하면 raw FK 에러(23503)가 난다 — 미리 참조 건수를 확인해 친절한
 // 안내로 대체한다(이게 원래 와이어프레임의 "확인 다이얼로그" 의도이기도 하다).
 
+const RECRUIT_STATUSES: readonly string[] = ['open', 'preparing', 'closed'] satisfies RecruitStatus[];
+const QUALIFICATION_TYPES: readonly string[] = ['registered', 'certified'] satisfies CourseQualification['type'][];
 const SCHEDULE_TYPES = ['weekday', 'weekend', 'both'] as const;
 
 // <input type="date">는 시간 정보가 없는 순수 달력 날짜("YYYY-MM-DD")라 KST 변환이
@@ -35,6 +37,35 @@ async function getCategoryIsCertification(supabase: DbClient, categoryId: string
     currentId = data.parent_id;
   }
   return false;
+}
+
+const NO_QUALIFICATION = {
+  qualification_name: null,
+  qualification_type: null,
+  qualification_number: null,
+  qualification_issuer: null,
+  qualification_issue_fee: null,
+};
+
+// 자격 정보는 네 항목이 모두 있어야 저장한다(DB 제약 courses_qualification_check와 같은 기준).
+function readQualification(formData: FormData) {
+  const text = (name: string) => ((formData.get(name) as string | null) ?? '').trim();
+  const name = text('qualificationName');
+  const type = text('qualificationType');
+  const number = text('qualificationNumber');
+  const issuer = text('qualificationIssuer');
+  if (![name, number, issuer].every((v) => v && v.length <= 100) || !QUALIFICATION_TYPES.includes(type)) return null;
+
+  const feeRaw = text('qualificationIssueFee');
+  const issueFee = feeRaw ? Number(feeRaw) : null;
+  if (issueFee !== null && (!Number.isInteger(issueFee) || issueFee < 0 || issueFee > 100_000_000)) return null;
+  return {
+    qualification_name: name,
+    qualification_type: type,
+    qualification_number: number,
+    qualification_issuer: issuer,
+    qualification_issue_fee: issueFee,
+  };
 }
 
 async function readCourseFields(supabase: DbClient, formData: FormData) {
@@ -73,6 +104,10 @@ async function readCourseFields(supabase: DbClient, formData: FormData) {
     ? (scheduleTypeRaw as CourseScheduleType)
     : null;
 
+  const recruitStatus = (formData.get('recruitStatus') as string | null) ?? '';
+  const nextRecruitNote = ((formData.get('nextRecruitNote') as string | null) ?? '').trim() || null;
+  if (!RECRUIT_STATUSES.includes(recruitStatus) || (nextRecruitNote && nextRecruitNote.length > 100)) return null;
+
   // 시험 관련 필드 — CourseForm이 'use client'로 카테고리 선택에 따라 실시간으로
   // 보였다 사라지는 값이라 클라이언트가 뭘 보내든 신뢰하지 않는다. 1Depth 카테고리가
   // 자격증이 아니면 서버에서 항상 false/null로 정규화한다(product-manager 확정,
@@ -90,6 +125,11 @@ async function readCourseFields(supabase: DbClient, formData: FormData) {
     examPassScore = passScoreRaw;
     examMaxAttempts = maxAttemptsRaw;
   }
+
+  // 자격 정보도 시험 설정처럼 자격증 카테고리에서만 저장한다.
+  const qualification =
+    isCertificationCategory && formData.get('hasQualification') === 'on' ? readQualification(formData) : NO_QUALIFICATION;
+  if (!qualification) return null;
 
   return {
     title,
@@ -112,6 +152,9 @@ async function readCourseFields(supabase: DbClient, formData: FormData) {
     requires_exam: requiresExam,
     exam_pass_score: examPassScore,
     exam_max_attempts: examMaxAttempts,
+    recruit_status: recruitStatus,
+    next_recruit_note: nextRecruitNote,
+    ...qualification,
     status,
   };
 }
@@ -368,6 +411,7 @@ export async function duplicateCourse(courseId: string) {
   // 복사가 중간에 실패해도 미완성 강좌가 공개 목록(getPublicCourses)에 바로 노출된다.
   // 모든 하위 데이터 복사가 끝난 뒤에만 마지막에 'upcoming'으로 전환한다. 시작일/종료일은
   // 원본이 이미 지났을 수 있어 복사하지 않고 null로 초기화(관리자가 새로 정함).
+  // 일정이 비어 있는 복사본에 신청이 들어오지 않게 모집 상태는 '모집 준비 중'으로 시작한다.
   let newCourseId: string | null = null;
   for (let attempt = 0; attempt < 20; attempt++) {
     const candidateSlug = attempt === 0 ? `${sourceSlug}-copy` : `${sourceSlug}-copy-${attempt + 1}`;
@@ -380,6 +424,8 @@ export async function duplicateCourse(courseId: string) {
         status: 'closed',
         start_date: null,
         end_date: null,
+        recruit_status: 'preparing',
+        next_recruit_note: null,
       })
       .select('id')
       .single();
