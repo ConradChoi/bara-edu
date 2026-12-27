@@ -57,3 +57,10 @@ test('조건에 맞는 강좌가 없으면 전체로 돌아가는 길을 준다'
   expect(html).toContain('조건에 맞는 강좌가 없어요');
   expect(html).toContain('전체 강좌 보기');
 });
+
+test('하위 분야 강좌의 그림 자리에는 최상위 분야 이름을 쓴다', async () => {
+  q.getPublicCourses.mockResolvedValue([{ ...course('x', 'open'), categoryId: 'a1' }]);
+  const html = await render({});
+  expect(html).toMatch(/line-clamp-2[^>]*>분야-a</);
+  expect(html).toContain('>분야-a1</span>');
+});

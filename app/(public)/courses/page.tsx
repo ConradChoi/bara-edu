@@ -5,6 +5,7 @@ import FilterChip from '@/components/courses/FilterChip';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import { ButtonLink, FOCUS } from '@/components/ui/Button';
 import MenuButton from '@/components/ui/MenuButton';
+import { findTopCategory } from '@/lib/categories';
 import { getRecruitState, RECRUIT_FILTERS, type RecruitState } from '@/lib/recruit';
 import { getActiveCategoryTree, getApprovedSeatsTaken, getLessonCounts, getPublicCourses } from '@/lib/supabase/queries';
 
@@ -27,11 +28,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   const categories = await getActiveCategoryTree();
   const category = categories.find((c) => c.id === search.category)?.id;
   // 하위 분야로 들어와도 위쪽 분야 단추가 선택돼 보이게 한다.
-  let top = categories.find((c) => c.id === category);
-  while (top?.parentId) {
-    const parentId: string = top.parentId;
-    top = categories.find((c) => c.id === parentId);
-  }
+  const top = findTopCategory(categories, category);
 
   const courses = await getPublicCourses(category);
   const ids = courses.map((c) => c.id);
@@ -101,6 +98,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
               <CourseCard
                 course={course}
                 categoryName={categories.find((c) => c.id === course.categoryId)?.name}
+                topCategoryName={findTopCategory(categories, course.categoryId)?.name}
                 isFull={isFull}
                 lessonCount={lessonCounts[course.id]}
               />

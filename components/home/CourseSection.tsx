@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
+import { findTopCategory } from '@/lib/categories';
 import CourseCard from '@/components/courses/CourseCard';
 import { getActiveCategoryTree, getApprovedSeatsTaken, getLessonCounts, getPublicCourses } from '@/lib/supabase/queries';
 
@@ -48,7 +49,16 @@ export default async function CourseSection() {
               {data.courses.map((course) => {
                 const categoryName = data.categories.find((c) => c.id === course.categoryId)?.name;
                 const isFull = (data.seatsTaken[course.id] ?? 0) >= course.seats;
-                return <CourseCard key={course.id} course={course} categoryName={categoryName} isFull={isFull} lessonCount={data.lessonCounts[course.id]} />;
+                return (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    categoryName={categoryName}
+                    topCategoryName={findTopCategory(data.categories, course.categoryId)?.name}
+                    isFull={isFull}
+                    lessonCount={data.lessonCounts[course.id]}
+                  />
+                );
               })}
             </div>
             <div className="mt-10 flex justify-center">
