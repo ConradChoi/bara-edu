@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signup, login, type AuthFormState } from '@/app/actions/auth';
+import { SIGNUP_CONSENT } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 import ResendConfirmationForm from '@/components/auth/ResendConfirmationForm';
 import PasswordField from '@/components/auth/PasswordField';
@@ -18,6 +19,7 @@ import {
 } from '@/components/auth/styles';
 import { AlertIcon } from '@/components/error/icons';
 import ChoiceField from '@/components/ui/ChoiceField';
+import ConsentNotice from '@/components/ui/ConsentNotice';
 import TextField from '@/components/ui/TextField';
 import { LIMITS, MSG_BAD_CREDENTIALS } from '@/lib/form-messages';
 
@@ -173,12 +175,13 @@ export default function AuthForm({ mode, redirectTo, defaultEmail }: AuthFormPro
               </Link>
               에 동의합니다 (필수)
             </ChoiceField>
-            <ChoiceField type="checkbox" name="agreePrivacy" required defaultChecked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)}>
+            <ChoiceField type="checkbox" name="agreePrivacy" aria-describedby="privacy-consent" required defaultChecked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)}>
               <Link href="/legal/privacy" target="_blank" className={LINK_INLINE_CLASS}>
                 개인정보 수집·이용
               </Link>
               에 동의합니다 (필수)
             </ChoiceField>
+            <ConsentNotice id="privacy-consent" items={SIGNUP_CONSENT} />
           </div>
         </>
       ) : (

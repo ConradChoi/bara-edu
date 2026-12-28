@@ -53,6 +53,8 @@ test('신청 화면: 강좌, 금액, 주소·사진, 필수 동의 두 개. 정�
   expect(html).toMatch(/<input[^>]*type="file"[^>]*required/);
   expect(html.match(/<input[^>]*type="checkbox"/g)).toHaveLength(2);
   expect(html).toContain('href="/legal/refund-policy"');
+  expect(html).toContain('aria-describedby="privacy-consent"');
+  for (const t of ['받는 정보', '주소, 사진 1장', '쓰는 곳', '보관 기간', '회원 탈퇴 때까지', '거부할 권리']) expect(html).toContain(t);
   expect(html).not.toMatch(/카드|간편결제|BANK/);
 });
 
@@ -62,6 +64,9 @@ test('자격증 정보가 필요 없는 강좌는 주소·사진 칸이 없고, 
   const html = await apply();
   expect(html).not.toMatch(/name="address"|name="photo"|refund-policy/);
   expect(html).toContain('이용약관</a>에 동의해요 (필수)');
+  // 동의 안내에도 받지 않는 정보를 적지 않는다
+  expect(html).toContain('수강 신청 정보(강좌');
+  expect(html).not.toMatch(/주소|사진/);
 });
 
 test('등록한 사진이 있으면 다시 고르지 않아도 된다', async () => {

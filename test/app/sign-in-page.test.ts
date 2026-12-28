@@ -55,6 +55,8 @@ test('가입 폼: 필수 동의 두 개, 연락처는 선택, 자동 채움 이�
   expect(h).toMatch(/<input[^>]*name="agreeTerms"[^>]*required|<input[^>]*required[^>]*name="agreeTerms"/);
   expect(h).toMatch(/<input[^>]*name="agreePrivacy"[^>]*required|<input[^>]*required[^>]*name="agreePrivacy"/);
   expect(h).toContain('연락처 (선택)');
+  expect(h).toContain('aria-describedby="privacy-consent"');
+  for (const t of ['받는 정보', '쓰는 곳', '보관 기간', '거부할 권리']) expect(h).toContain(t);
   expect(h).not.toMatch(/<input[^>]*required[^>]*name="phone"|<input[^>]*name="phone"[^>]*required/);
   for (const v of ['name', 'email', 'new-password', 'tel']) expect(h).toContain(`autoComplete="${v}"`);
 });

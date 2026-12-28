@@ -7,6 +7,7 @@ import ApplySubmit from '@/components/enrollment/ApplySubmit';
 import PhotoField from '@/components/enrollment/PhotoField';
 import { FOCUS } from '@/components/ui/Button';
 import ChoiceField from '@/components/ui/ChoiceField';
+import ConsentNotice from '@/components/ui/ConsentNotice';
 import TextField from '@/components/ui/TextField';
 import { PHOTO_MESSAGES } from '@/lib/photo-rules';
 import { hasRefundPolicy } from '@/lib/refund-policy';
@@ -20,6 +21,7 @@ import {
   getMyEnrollmentForCourse,
 } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/db/server';
+import { applyConsent } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 
 export const metadata: Metadata = { title: '수강 신청 | 바라 평생교육원' };
@@ -140,9 +142,10 @@ export default async function ApplyConfirmPage({
                   )}
                   에 동의해요 (필수)
                 </ChoiceField>
-                <ChoiceField type="checkbox" name="agreePrivacy" required>
+                <ChoiceField type="checkbox" name="agreePrivacy" aria-describedby="privacy-consent" required>
                   <LegalLink slug="privacy">개인정보 수집·이용</LegalLink>에 동의해요 (필수)
                 </ChoiceField>
+                <ConsentNotice id="privacy-consent" items={applyConsent(course.requiresCertificateInfo)} />
               </div>
             </Card>
           </div>
