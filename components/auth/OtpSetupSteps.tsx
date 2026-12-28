@@ -10,9 +10,9 @@ import { FOCUS_RING, INPUT_LG } from '@/components/auth/PasswordField';
 import RecoveryCodeList from '@/components/auth/RecoveryCodeList';
 import { hasClipboard, useBrowserSupport } from '@/components/auth/useBrowserSupport';
 import SpokenCode from '@/components/auth/SpokenCode';
-import { NOTICE, NOTICE_INFO, PAGE_TITLE_CLASS } from '@/components/auth/styles';
+import { LINK_CLASS, NOTICE, NOTICE_INFO, PAGE_TITLE_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/auth/styles';
 import { AlertIcon, CheckIcon, ClockIcon } from '@/components/error/icons';
-import { ADMIN_PRIMARY_BTN, ADMIN_SECONDARY_BTN, ADMIN_TEXT_LINK, LINK_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/error/styles';
+import { ADMIN_PRIMARY_BTN, ADMIN_SECONDARY_BTN, ADMIN_TEXT_LINK } from '@/components/error/styles';
 import { MFA_COPY as C, MFA_COPY_PENDING_REVIEW as P, fill, stepSr } from '@/lib/mfa-copy';
 import { isOtp, isTicket, normalizeOtp, normalizeTicket } from '@/lib/mfa-format';
 import type { SetupEntry, SetupNotice, SetupView } from '@/lib/mfa-setup-types';
@@ -33,21 +33,21 @@ type Size = 'lg' | 'admin';
 const STYLE = {
   lg: {
     title: PAGE_TITLE_CLASS,
-    body: 'text-base leading-[1.7] text-n-7 break-keep',
-    strong: 'text-base font-semibold text-n-9',
+    body: 'text-body text-ink-body break-keep',
+    strong: 'text-body font-semibold text-ink',
     primary: PRIMARY_BTN,
     secondary: SECONDARY_BTN,
     link: LINK_CLASS,
     info: NOTICE_INFO,
   },
   admin: {
-    title: 'scroll-mt-20 text-[17px] font-semibold text-n-9 break-keep outline-none',
-    body: 'text-[14px] leading-[1.7] text-n-7 break-keep',
-    strong: 'text-[14px] font-semibold text-n-9',
+    title: 'scroll-mt-20 text-[17px] font-semibold text-ink break-keep outline-none',
+    body: 'text-[14px] text-ink-body break-keep',
+    strong: 'text-[14px] font-semibold text-ink',
     primary: ADMIN_PRIMARY_BTN,
     secondary: ADMIN_SECONDARY_BTN,
     link: ADMIN_TEXT_LINK,
-    info: 'rounded-md bg-n-1 px-4 py-3 text-[14px] leading-[1.6] text-n-8 break-keep',
+    info: 'rounded-control bg-surface-subtle px-4 py-3 text-[14px] text-ink-body break-keep',
   },
 } as const;
 
@@ -87,7 +87,7 @@ export function noticeText(n: SetupNotice): string {
 function NoticeBox({ notice, size, extra, focusRef }: { notice: SetupNotice; size: Size; extra?: ReactNode; focusRef?: React.Ref<HTMLDivElement> }) {
   return (
     <div ref={focusRef} tabIndex={focusRef ? -1 : undefined} role="alert" className={`${NOTICE} ${size === 'admin' ? 'text-[14px]' : ''} outline-none`}>
-      <AlertIcon className={`mt-0.5 shrink-0 text-danger-strong ${size === 'lg' ? 'size-6' : 'size-5'}`} />
+      <AlertIcon className={`mt-0.5 shrink-0 text-negative-strong ${size === 'lg' ? 'size-6' : 'size-5'}`} />
       <div className="flex flex-col gap-1">
         <p>{noticeText(notice)}</p>
         {extra}
@@ -156,7 +156,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
       return (
         <MfaStatusScreen
           focus={focus}
-          icon={<AlertIcon className="size-7 text-danger-strong" />}
+          icon={<AlertIcon className="size-7 text-negative-strong" />}
           title={`${title}.`}
           actions={
             <Link href="/sign-in" className={SECONDARY_BTN}>
@@ -174,7 +174,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
       return (
         <MfaStatusScreen
           focus={focus}
-          icon={<CheckIcon className="size-7 text-success-strong" />}
+          icon={<CheckIcon className="size-7 text-positive-strong" />}
           title={`${title}.`}
           actions={
             <Link href="/admin" className={PRIMARY_BTN}>
@@ -191,7 +191,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
     return (
       <MfaStatusScreen
         focus={focus}
-        icon={<ClockIcon className="size-7 text-n-7" />}
+        icon={<ClockIcon className="size-7 text-ink-body" />}
         title={`${title}.`}
         actions={
           <Link href="/sign-in" className={PRIMARY_BTN}>
@@ -212,10 +212,10 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
     idx !== null ? (
       // 눈으로 보는 진행 표시. 스크린리더는 제목 안의 sr-only 문장(MFA-SETUP-STEP-SR)으로 듣는다(T-8)
       <div aria-hidden="true">
-        <p className="text-sm font-semibold text-n-7">{`${idx}/${names.length}단계: ${names[idx - 1]}`}</p>
+        <p className="text-small font-semibold text-ink-body">{`${idx}/${names.length}단계: ${names[idx - 1]}`}</p>
         <div className="mt-2 flex gap-1.5">
           {names.map((n, i) => (
-            <span key={n} className={`h-1.5 flex-1 rounded-pill ${i < idx ? 'bg-indigo' : 'bg-n-3'}`} />
+            <span key={n} className={`h-1.5 flex-1 rounded-pill ${i < idx ? 'bg-brand-700' : 'bg-line'}`} />
           ))}
         </div>
       </div>
@@ -287,7 +287,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
           </ul>
         </section>
         <div className={s.info}>
-          <p className="font-semibold text-n-9">{C['MFA-SETUP-BACKUP-TITLE']}</p>
+          <p className="font-semibold text-ink">{C['MFA-SETUP-BACKUP-TITLE']}</p>
           <p className="mt-1">{C['MFA-SETUP-BACKUP-BODY']}</p>
           <p className="mt-1">{C['MFA-SETUP-BACKUP-HELP']}</p>
         </div>
@@ -296,7 +296,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
           <SubmitButton pending={pending} label={C['MFA-SETUP-NEXT']} busy={C['MFA-CONFIRM-BTN-BUSY']} className={s.primary} />
         </form>
         <details className={s.body}>
-          <summary className={`flex min-h-12 cursor-pointer items-center text-indigo underline underline-offset-4 ${FOCUS_RING}`}>{C['MFA-SETUP-NOPHONE']}</summary>
+          <summary className={`flex min-h-12 cursor-pointer items-center text-brand-700 underline underline-offset-4 ${FOCUS_RING}`}>{C['MFA-SETUP-NOPHONE']}</summary>
           <p className="mt-1">{C['MFA-SETUP-NOPHONE-BODY']}</p>
         </details>
         {backToStatus && backButton('status')}
@@ -344,7 +344,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
               spellCheck={false}
               aria-invalid={err ? true : undefined}
               aria-describedby={`ticket-desc${err ? ' ticket-code-error' : ''}`}
-              className={`scroll-mt-20 ${INPUT_LG.replace(' pr-[76px]', '')} font-mono text-2xl tabular-nums tracking-[0.3em]`}
+              className={`scroll-mt-20 ${INPUT_LG} font-mono text-2xl! tabular-nums tracking-[0.3em]`}
               onChange={(e) => {
                 const cleaned = e.target.value.replace(/[^0-9 ]/g, '');
                 if (cleaned !== e.target.value) e.target.value = cleaned;
@@ -360,7 +360,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
           <SubmitButton pending={pending} label={C['MFA-TICKET-BTN']} busy={C['MFA-TICKET-BTN-BUSY']} className={s.primary} />
         </form>
         {backButton('prep', { entry: 'B' })}
-        <div className={`border-t border-n-3 pt-5 ${s.body}`}>
+        <div className={`border-t border-line pt-5 ${s.body}`}>
           <p className={s.strong}>{C['MFA-TICKET-NONE']}</p>
           <p className="mt-1">{C['MFA-TICKET-NONE-BODY']}</p>
         </div>
@@ -426,7 +426,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
                 maxLength={20}
                 aria-invalid={err ? true : undefined}
                 aria-describedby={`recheck-desc recheck-rc-hint${err ? ' recheck-rc-error' : ''}`}
-                className="h-12 w-full max-w-[320px] rounded-md border border-n-5 bg-n-0 px-4 font-mono text-xl uppercase tracking-wider text-n-9 outline-none focus:border-indigo focus:ring-2 focus:ring-indigo aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger"
+                className="h-12 w-full max-w-[320px] rounded-control border border-line-strong bg-white px-4 font-mono text-xl uppercase tracking-wider text-ink outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-700 aria-[invalid=true]:border-negative aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-negative"
                 onChange={() => clientError && setClientError(null)}
               />
               {err && (
@@ -475,7 +475,7 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
           {heading(C['MFA-QR-TITLE'])}
           {view.notice && <NoticeBox notice={view.notice} size={size} />}
           <div ref={alertRef} tabIndex={-1} role="alert" className={`${NOTICE} ${size === 'admin' ? 'text-[14px]' : ''} outline-none`}>
-            <AlertIcon className={`mt-0.5 shrink-0 text-danger-strong ${size === 'lg' ? 'size-6' : 'size-5'}`} />
+            <AlertIcon className={`mt-0.5 shrink-0 text-negative-strong ${size === 'lg' ? 'size-6' : 'size-5'}`} />
             <p>{C['MFA-CONFIRM-ERR-EXPIRED']}</p>
           </div>
           <form action={formAction} className="flex flex-col gap-2">
@@ -512,19 +512,19 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
           aria-label={C['MFA-QR-ALT']}
           viewBox={`0 0 ${q.size} ${q.size}`}
           shapeRendering="crispEdges"
-          className="mx-auto size-[208px] shrink-0 box-content rounded-md border border-n-3 bg-n-0 p-4"
+          className="mx-auto size-[208px] shrink-0 box-content rounded-control border border-line bg-white p-4"
         >
           <path d={q.path} fill="#000" />
         </svg>
         <p className={s.info}>{C['MFA-QR-PRIVACY']}</p>
         <details ref={manualRef} className={s.body}>
-          <summary className={`flex min-h-12 cursor-pointer items-center text-indigo underline underline-offset-4 ${FOCUS_RING}`}>{C['MFA-QR-MANUAL-TITLE']}</summary>
+          <summary className={`flex min-h-12 cursor-pointer items-center text-brand-700 underline underline-offset-4 ${FOCUS_RING}`}>{C['MFA-QR-MANUAL-TITLE']}</summary>
           <div className="mt-2 flex flex-col gap-3">
             <p>{C['MFA-QR-MANUAL-1']}</p>
             <p>{C['MFA-QR-MANUAL-ACCOUNT']}</p>
             <div>
               <p className={s.strong}>{C['MFA-QR-MANUAL-KEY']}</p>
-              <div aria-hidden="true" className="mt-1 grid select-all grid-cols-2 gap-x-4 gap-y-1 font-mono text-xl tracking-wide text-n-9 md:grid-cols-4">
+              <div aria-hidden="true" className="mt-1 grid select-all grid-cols-2 gap-x-4 gap-y-1 font-mono text-xl tracking-wide text-ink md:grid-cols-4">
                 {q.keyGroups.map((g, i) => (
                   <span key={i}>{g}</span>
                 ))}
@@ -584,8 +584,8 @@ export function SetupBody({ view, formAction, pending, size, carry, reset = fals
           {view.notice && <NoticeBox notice={view.notice} size={size} />}
           <Hidden fields={{ ...hiddenEntry, intent: 'confirm', enrollmentId: q.enrollmentId }} />
           {view.entry === 'C' && (
-            <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-n-3 p-3">
-              <input type="checkbox" name="rotate" defaultChecked={view.rotateDefault} className="mt-0.5 size-5 shrink-0 accent-indigo" />
+            <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-control border border-line p-3">
+              <input type="checkbox" name="rotate" defaultChecked={view.rotateDefault} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
               <span className={s.body}>{C['MFA-RC-ROTATE-OPT']}</span>
             </label>
           )}

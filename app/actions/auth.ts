@@ -11,7 +11,7 @@ import type { MfaLoginState, SetupView } from '@/lib/mfa-setup-types';
 import { RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
 import { siteConfig } from '@/data/site-config';
 import { getSiteOrigin } from '@/lib/site-origin';
-import { FIELD_MESSAGES, LIMITS, MSG_PASSWORD_MISMATCH, MSG_RATE_LIMITED, MSG_UNAVAILABLE, isApiEmail } from '@/lib/form-messages';
+import { FIELD_MESSAGES, LIMITS, MSG_BAD_CREDENTIALS, MSG_PASSWORD_MISMATCH, MSG_RATE_LIMITED, MSG_UNAVAILABLE, isApiEmail } from '@/lib/form-messages';
 
 // source: 'login'은 인증 전 계정으로 로그인한 경우다 — 메일을 새로 보내지 않았으므로 "메일을 보냈어요" 문구를 쓰면 안 된다.
 export type AuthFormState = { error: string } | { pendingConfirmation: true; email: string; source?: 'login' } | undefined;
@@ -183,16 +183,16 @@ export async function login(
   if (!email || !password) return { error: '이메일과 비밀번호를 입력해 주세요' };
   // API가 400으로 거절할 값은 보내지 않는다 — 어차피 맞는 계정일 수 없다.
   if (!isApiEmail(email)) return { error: '올바른 이메일 형식이 아니에요' };
-  if (password.length > LIMITS.password) return { error: '이메일 또는 비밀번호가 올바르지 않아요' };
+  if (password.length > LIMITS.password) return { error: MSG_BAD_CREDENTIALS };
 
   const r = await auth.login(email, password);
   if (!r.ok) {
     if (r.reason === 'email_not_confirmed') return { pendingConfirmation: true, email, source: 'login' };
-    if (r.reason === 'invalid_credentials') return { error: '이메일 또는 비밀번호가 올바르지 않아요' };
+    if (r.reason === 'invalid_credentials') return { error: MSG_BAD_CREDENTIALS };
     if (r.reason === 'rate_limited') return { error: MSG_RATE_LIMITED };
     if (r.reason === 'unavailable') return { error: MSG_UNAVAILABLE };
     if (r.reason === 'validation' && r.field === 'email') return { error: FIELD_MESSAGES.email };
-    if (r.reason === 'validation' && r.field === 'password') return { error: '이메일 또는 비밀번호가 올바르지 않아요' };
+    if (r.reason === 'validation' && r.field === 'password') return { error: MSG_BAD_CREDENTIALS };
     return { error: '잠시 후 다시 시도해 주세요' };
   }
 

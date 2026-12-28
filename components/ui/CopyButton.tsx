@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { buttonClass } from '@/components/ui/Button';
 
 type CopyButtonProps = {
   value: string;
@@ -18,9 +19,7 @@ type CopyButtonProps = {
 
 const SIZE_CLASS = {
   sm: 'rounded-pill border border-n-3 px-2 py-0.5 text-[11px] text-n-6',
-  lg:
-    'inline-flex min-h-12 items-center justify-center rounded-pill border border-n-3 px-5 text-[15px] font-semibold text-n-8 hover:bg-n-1 ' +
-    'focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-indigo',
+  lg: buttonClass({ variant: 'secondary', size: 'md' }),
 } as const;
 
 export default function CopyButton({

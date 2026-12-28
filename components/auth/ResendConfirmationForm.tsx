@@ -3,11 +3,12 @@
 import { useActionState, useEffect, useRef } from 'react';
 import { resendConfirmation, type AuthFormState } from '@/app/actions/auth';
 import { CheckIcon, AlertIcon } from '@/components/error/icons';
-import { FOCUS_RING, INPUT_LG } from '@/components/auth/PasswordField';
+import { INPUT_LG } from '@/components/auth/PasswordField';
+import { NOTICE, NOTICE_INFO, PRIMARY_BTN, SECONDARY_BTN } from '@/components/auth/styles';
 
 const initialState: AuthFormState = undefined;
 
-// size="lg": 가입 마무리의 만료·무효 화면용(디자인 스펙 V-2.4). 기본값 md는 기존 마크업 그대로다.
+// size="lg": 가입 마무리의 만료·무효 화면용(디자인 스펙 V-2.4). 기본값 md는 가입·로그인의 메일 확인 안내용(버튼만).
 export default function ResendConfirmationForm({ defaultEmail, size = 'md' }: { defaultEmail?: string; size?: 'md' | 'lg' }) {
   const [state, formAction, pending] = useActionState(resendConfirmation, initialState);
   const doneRef = useRef<HTMLDivElement>(null);
@@ -19,8 +20,8 @@ export default function ResendConfirmationForm({ defaultEmail, size = 'md' }: { 
   if (size === 'lg') {
     if (state && 'pendingConfirmation' in state) {
       return (
-        <div ref={doneRef} tabIndex={-1} aria-live="polite" className="flex gap-3 rounded-md bg-n-1 px-4 py-3 text-base leading-[1.6] text-n-9 outline-none">
-          <CheckIcon className="mt-0.5 size-6 shrink-0 text-success-strong" />
+        <div ref={doneRef} tabIndex={-1} aria-live="polite" className="flex gap-3 rounded-control bg-surface-subtle px-4 py-3 text-body text-ink outline-none">
+          <CheckIcon className="mt-0.5 size-6 shrink-0 text-positive-strong" />
           <div className="flex flex-col gap-2 break-keep">
             <p>
               <span className="break-all font-semibold">{state.email}</span>로 메일을 보냈어요. 몇 분 안에 오지 않으면 스팸메일함을 확인해 주세요.
@@ -34,7 +35,7 @@ export default function ResendConfirmationForm({ defaultEmail, size = 'md' }: { 
     return (
       <form action={formAction} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="resend-email" className="text-base font-semibold text-n-9">
+          <label htmlFor="resend-email" className="text-body font-semibold text-ink">
             가입한 이메일
           </label>
           <input
@@ -47,12 +48,12 @@ export default function ResendConfirmationForm({ defaultEmail, size = 'md' }: { 
             defaultValue={defaultEmail}
             aria-invalid={err ? true : undefined}
             aria-describedby={err ? 'resend-email-error' : undefined}
-            className={INPUT_LG.replace(' pr-[76px]', '')}
+            className={INPUT_LG}
           />
         </div>
         {err && (
-          <p id="resend-email-error" className="flex gap-3 rounded-md border-l-4 border-danger bg-n-1 px-4 py-3 text-base leading-[1.6] text-n-9 break-keep">
-            <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+          <p id="resend-email-error" className={NOTICE}>
+            <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
             {err}
           </p>
         )}
@@ -60,7 +61,7 @@ export default function ResendConfirmationForm({ defaultEmail, size = 'md' }: { 
           type="submit"
           disabled={pending}
           aria-busy={pending}
-          className={`inline-flex min-h-14 w-full items-center justify-center rounded-pill bg-indigo px-6 text-lg font-bold text-n-0 hover:bg-arc-1 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+          className={PRIMARY_BTN}
         >
           {pending ? '보내는 중이에요' : '메일 다시 받기'}
         </button>
@@ -68,34 +69,26 @@ export default function ResendConfirmationForm({ defaultEmail, size = 'md' }: { 
     );
   }
 
-  if (state && 'pendingConfirmation' in state) {
-    return (
-      <p className="text-[12px] font-medium text-success-strong">
-        <span className="font-semibold">{state.email}</span>로 메일을 보냈어요. 몇 분 안에 오지 않으면 스팸메일함을 확인해 주세요.
-      </p>
-    );
-  }
-
+  // 방금 쓴 주소로만 다시 보낸다. 주소를 잘못 썼으면 처음부터 다시 쓰게 안내한다(AuthForm).
+  const sentTo = state && 'pendingConfirmation' in state ? state.email : null;
   return (
     <form action={formAction} className="flex flex-col gap-2">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          name="email"
-          type="email"
-          required
-          defaultValue={defaultEmail}
-          placeholder="가입한 이메일 주소"
-          className="h-10 flex-1 rounded-md border border-n-3 bg-n-1 px-3 text-[13px] text-n-9 outline-none placeholder:text-n-6 focus:border-pink"
-        />
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-10 shrink-0 rounded-md border border-n-3 px-4 text-[12.5px] font-medium text-n-7 hover:border-indigo hover:text-indigo disabled:opacity-60"
-        >
-          {pending ? '보내는 중이에요' : '메일 다시 받기'}
-        </button>
+      <input type="hidden" name="email" value={defaultEmail ?? ''} />
+      <button type="submit" disabled={pending} aria-busy={pending} className={SECONDARY_BTN}>
+        {pending ? '보내는 중이에요' : '메일 다시 받기'}
+      </button>
+      <div aria-live="polite">
+        {sentTo && (
+          <p className={NOTICE_INFO}>
+            <span className="break-all font-semibold">{sentTo}</span>로 메일을 보냈어요. 몇 분 안에 오지 않으면 스팸메일함을 확인해 주세요.
+          </p>
+        )}
       </div>
-      {state && 'error' in state && <p className="text-[12px] text-danger-strong">{state.error}</p>}
+      {state && 'error' in state && (
+        <p role="alert" className="text-small text-negative-strong break-keep">
+          {state.error}
+        </p>
+      )}
     </form>
   );
 }

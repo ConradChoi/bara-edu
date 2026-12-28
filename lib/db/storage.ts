@@ -2,15 +2,15 @@ import 'server-only';
 import { detectImageMimeType } from '@/lib/image-validation';
 import { apiFetch } from './api';
 import { readSession } from './session-cookie';
+import { PHOTO_MAX_BYTES } from '@/lib/photo-rules';
 
 export type UploadError = 'too-large' | 'invalid' | 'failed';
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 // fileName is fixed: a DB trigger pins a member's profiles.photo_path to `<uid>/photo`
 export async function uploadMemberPhoto(file: File): Promise<{ path: string } | { error: UploadError }> {
-  if (file.size > MAX_BYTES) return { error: 'too-large' };
+  if (file.size > PHOTO_MAX_BYTES) return { error: 'too-large' };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const contentType = detectImageMimeType(bytes.subarray(0, 12));
   if (!contentType || !ALLOWED_TYPES.has(contentType)) return { error: 'invalid' };

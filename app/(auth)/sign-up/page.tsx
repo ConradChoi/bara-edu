@@ -8,10 +8,5 @@ export const metadata: Metadata = { title: '회원가입 | 바라 평생교육�
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ email?: string | string[] }> }) {
   const { email } = await searchParams;
   const defaultEmail = typeof email === 'string' && email.length <= LIMITS.email ? email : undefined;
-  return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-[20px] font-semibold">회원가입</h1>
-      <AuthForm mode="signup" defaultEmail={defaultEmail} />
-    </div>
-  );
+  return <AuthForm mode="signup" defaultEmail={defaultEmail} />;
 }

@@ -114,7 +114,7 @@ test('M1 상태 화면: 잠김(15분 {m}분·24시간)은 채운 버튼 없이 [
   expect(h).toContain('번호가 여러 번 맞지 않아서 잠시 막았어요. 12분 뒤에 다시 시도해 주세요.');
   expect(h).toContain(C['MFA-LOGIN-ERR-LOCKED-2']);
   expect(h).toContain('href="/forgot-password"');
-  expect(h).not.toContain('bg-indigo text-white');
+  expect(h).not.toContain('bg-brand-700 text-white');
   expect(h).not.toContain('name="code"');
   actionState = { kind: 'screen', screen: 'locked', lockScope: 'daily', minutes: 1440 } satisfies MfaLoginState;
   h = await render(OtpPage);
@@ -196,7 +196,7 @@ test('M3 복구 코드: 10개 띄어 읽기, 체크 required + 버튼 aria-disab
   const h = await render(OtpSetupPage, { redirect: '/admin/members' });
   expect(h).toContain('4/4단계: 복구 코드 보관');
   expect(h.match(/<li class="flex items-baseline gap-3">/g)).toHaveLength(10);
-  expect(h).toContain('<span aria-hidden="true" class="font-mono text-xl tracking-wide text-n-9">ABCD0-EFGH0</span><span class="sr-only">A B C D 0, E F G H 0</span>');
+  expect(h).toContain('<span aria-hidden="true" class="font-mono text-xl tracking-wide text-ink">ABCD0-EFGH0</span><span class="sr-only">A B C D 0, E F G H 0</span>');
   expect(hasAttrs(inputTag(h, 'rc-kept'), ['type="checkbox"', 'name="kept"', 'required=""'])).toBe(true);
   expect(h).toMatch(/<button type="submit" aria-disabled="true" aria-describedby="rc-kept-hint"/);
   expect(h).toContain(C['MFA-RC-NEXT-DISABLED']);

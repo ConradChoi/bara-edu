@@ -34,14 +34,14 @@ export function ConfirmNote({ id, note }: { id: string; note: ConfirmNoteKind })
   return (
     <div aria-live="polite">
       {(note === 'mismatch' || note === 'empty') && (
-        <p id={id} className="flex gap-2 text-base leading-[1.6] text-n-9 break-keep">
-          <AlertIcon className="mt-0.5 size-5 shrink-0 text-danger-strong" />
+        <p id={id} className="flex gap-2 text-body text-ink break-keep">
+          <AlertIcon className="mt-0.5 size-5 shrink-0 text-negative-strong" />
           {note === 'empty' ? '비밀번호를 한 번 더 입력해 주세요' : MSG_PASSWORD_MISMATCH_CLIENT}
         </p>
       )}
       {note === 'match' && (
-        <p className="flex gap-2 text-base leading-[1.6] text-n-8">
-          <CheckIcon className="mt-0.5 size-5 shrink-0 text-success-strong" />
+        <p className="flex gap-2 text-body text-ink-body">
+          <CheckIcon className="mt-0.5 size-5 shrink-0 text-positive-strong" />
           비밀번호가 같아요
         </p>
       )}

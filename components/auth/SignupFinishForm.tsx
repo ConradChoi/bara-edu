@@ -6,9 +6,8 @@ import { finishSignup, type SignupFinishState } from '@/app/actions/auth';
 import PasswordField, { FOCUS_RING } from '@/components/auth/PasswordField';
 import SignupLinkStatus from '@/components/auth/SignupLinkStatus';
 import SupportPhone from '@/components/auth/SupportPhone';
-import { NOTICE } from '@/components/auth/styles';
+import { LINK_CLASS, LINK_INLINE_CLASS, NOTICE, PAGE_DESC_CLASS, PAGE_TITLE_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/auth/styles';
 import { AlertIcon, ChevronDownIcon, RefreshIcon } from '@/components/error/icons';
-import { LINK_CLASS, LINK_INLINE_CLASS, SECONDARY_BTN } from '@/components/error/styles';
 
 const initialState: SignupFinishState = undefined;
 const MAX_ATTEMPTS = 5;
@@ -56,26 +55,26 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
 
   return (
     <section aria-labelledby="confirm-title" className="flex flex-col">
-      <h1 id="confirm-title" tabIndex={-1} className="scroll-mt-20 text-2xl font-bold leading-[1.35] text-n-9 break-keep outline-none md:text-[28px]">
+      <h1 id="confirm-title" tabIndex={-1} className={PAGE_TITLE_CLASS}>
         가입을 마무리해 주세요
       </h1>
-      <p className="mt-3 text-lg leading-[1.7] text-n-7 break-keep">가입할 때 정한 비밀번호를 입력하면 가입이 끝나요.</p>
+      <p className={PAGE_DESC_CLASS}>가입할 때 정한 비밀번호를 입력하면 가입이 끝나요.</p>
 
-      <dl className="mt-6 rounded-lg bg-n-1 px-4 py-4 text-base leading-[1.6]">
+      <dl className="mt-6 rounded-card bg-surface-subtle px-4 py-4 text-body">
         <div className="flex flex-col gap-0.5">
-          <dt className="text-sm text-n-6">가입 이메일</dt>
-          <dd className="break-all font-semibold text-n-9">{email}</dd>
+          <dt className="text-small text-ink-muted">가입 이메일</dt>
+          <dd className="break-all font-semibold text-ink">{email}</dd>
         </div>
         {requestedLabel && (
           <div className="mt-3 flex flex-col gap-0.5">
-            <dt className="text-sm text-n-6">가입 요청</dt>
-            <dd className="text-n-9">{requestedLabel}</dd>
+            <dt className="text-small text-ink-muted">가입 요청</dt>
+            <dd className="text-ink">{requestedLabel}</dd>
           </div>
         )}
         {remainingLabel && (
           <div className="mt-3 flex flex-col gap-0.5">
-            <dt className="text-sm text-n-6">남은 시간</dt>
-            <dd className="text-n-9">{remainingLabel}</dd>
+            <dt className="text-small text-ink-muted">남은 시간</dt>
+            <dd className="text-ink">{remainingLabel}</dd>
           </div>
         )}
       </dl>
@@ -103,20 +102,20 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
         {wrong && (
           <div id="confirm-password-error" role="alert" className={`${NOTICE} mb-3 flex-col`}>
             <div className="flex gap-3">
-              <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+              <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
               <p className="font-semibold">비밀번호가 맞지 않아요.</p>
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9">
-              <span className="text-lg font-bold">
+              <span className="text-body-strong">
                 {wrong.attemptsLeft === 1 ? '마지막 1번 남았어요. 천천히 확인해 주세요.' : `${wrong.attemptsLeft}번 더 입력해 볼 수 있어요.`}
               </span>
               <span className="flex gap-1.5" aria-hidden="true">
                 {Array.from({ length: MAX_ATTEMPTS }, (_, i) => (
-                  <span key={i} className={`size-3 rounded-pill ${i < MAX_ATTEMPTS - wrong.attemptsLeft ? 'bg-n-9' : 'border-2 border-n-9 bg-n-0'}`} />
+                  <span key={i} className={`size-3 rounded-pill ${i < MAX_ATTEMPTS - wrong.attemptsLeft ? 'bg-ink' : 'border-2 border-ink bg-white'}`} />
                 ))}
               </span>
             </p>
-            <ul className="flex list-disc flex-col gap-1 pl-10 pr-1 text-base leading-[1.7] text-n-7">
+            <ul className="flex list-disc flex-col gap-1 pl-10 pr-1 text-body text-ink-body">
               <li>가입할 때 정한 비밀번호가 맞는지 확인해 주세요. 한/영 키와 Caps Lock이 켜져 있는지도 살펴봐 주세요.</li>
               <li>다른 인증 메일을 받았다면 그 메일의 링크도 열어 보세요.</li>
               {wrong.attemptsLeft <= 2 && (
@@ -133,7 +132,7 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
         )}
         {failKind && (
           <div role="alert" className={`${NOTICE} mb-3`}>
-            <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+            <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
             <p>
               {failKind === 'unavailable'
                 ? '지금 연결이 원활하지 않아요. 입력한 내용은 그대로예요. 잠시 후 다시 눌러 주세요.'
@@ -165,8 +164,8 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
           ref={inputRef}
         />
         {showEmpty && (
-          <p id="confirm-password-empty" className="mt-2 flex gap-2 text-base leading-[1.6] text-n-9">
-            <AlertIcon className="mt-0.5 size-5 shrink-0 text-danger-strong" />
+          <p id="confirm-password-empty" className="mt-2 flex gap-2 text-body text-ink">
+            <AlertIcon className="mt-0.5 size-5 shrink-0 text-negative-strong" />
             비밀번호를 입력해 주세요
           </p>
         )}
@@ -175,7 +174,7 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
           type="submit"
           disabled={pending}
           aria-busy={pending}
-          className={`mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-pill bg-indigo px-6 text-lg font-bold text-n-0 hover:bg-arc-1 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+          className={`mt-6 ${PRIMARY_BTN}`}
         >
           {pending ? (
             <>
@@ -188,20 +187,20 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
         </button>
       </form>
 
-      <details className="group mt-8 rounded-lg border border-n-3" open={attemptsLeft <= 2 ? true : undefined}>
+      <details className="group mt-8 rounded-card border border-line" open={attemptsLeft <= 2 ? true : undefined}>
         <summary
-          className={`flex min-h-14 cursor-pointer list-none items-center justify-between px-4 py-3 text-lg font-semibold text-n-9 hover:bg-n-1 ${FOCUS_RING} [&::-webkit-details-marker]:hidden`}
+          className={`flex min-h-[52px] cursor-pointer list-none items-center justify-between rounded-card px-4 py-3 text-body-strong text-ink hover:bg-surface-subtle ${FOCUS_RING} [&::-webkit-details-marker]:hidden`}
         >
           비밀번호가 기억나지 않아요
-          <ChevronDownIcon className="size-5 shrink-0 text-indigo transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          <ChevronDownIcon className="size-5 shrink-0 text-brand-700 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
-        <div className="flex flex-col gap-4 border-t border-n-3 px-4 py-4">
+        <div className="flex flex-col gap-4 border-t border-line px-4 py-4">
           {/* 대표 결정 8 + P-7 처리 1: 재설정을 먼저 두되 채운 버튼은 폼의 [가입 완료하기] 하나만 — 여기는 윤곽선. */}
-          <p className="text-base leading-[1.7] text-n-7 break-keep">이메일로 비밀번호를 새로 정할 수 있어요. 새로 정하면 가입도 함께 끝나요.</p>
+          <p className="text-body text-ink-body break-keep">이메일로 비밀번호를 새로 정할 수 있어요. 새로 정하면 가입도 함께 끝나요.</p>
           <Link href="/forgot-password" className={SECONDARY_BTN}>
             비밀번호 새로 정하기
           </Link>
-          <p className="text-base leading-[1.7] text-n-7 break-keep">
+          <p className="text-body text-ink-body break-keep">
             다른 방법:{' '}
             <Link href={`/sign-up?email=${encodeURIComponent(email)}`} className={LINK_CLASS}>
               처음부터 다시 가입하기
@@ -211,7 +210,7 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
         </div>
       </details>
 
-      <p className="mt-8 border-t border-n-3 pt-5 text-base leading-[1.7] text-n-7 break-keep">
+      <p className="mt-8 border-t border-line pt-5 text-body text-ink-body break-keep">
         본인이 가입을 요청하지 않았다면 이 화면을 닫아 주세요. 아무것도 바뀌지 않아요.
       </p>
     </section>

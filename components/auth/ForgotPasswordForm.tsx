@@ -6,9 +6,8 @@ import { requestPasswordReset, type ForgotPasswordError, type ForgotPasswordStat
 import { siteConfig } from '@/data/site-config';
 import { FOCUS_RING, INPUT_LG } from '@/components/auth/PasswordField';
 import SupportPhone from '@/components/auth/SupportPhone';
-import { NOTICE, NOTICE_INFO, PAGE_TITLE_CLASS, STATUS_TITLE_CLASS } from '@/components/auth/styles';
+import { LINK_CLASS, NOTICE, NOTICE_INFO, PAGE_DESC_CLASS, PAGE_TITLE_CLASS, PRIMARY_BTN, SECONDARY_BTN, STATUS_TITLE_CLASS } from '@/components/auth/styles';
 import { AlertIcon, CheckIcon, RefreshIcon } from '@/components/error/icons';
-import { LINK_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/error/styles';
 import { isApiEmail, LIMITS } from '@/lib/form-messages';
 
 // 비밀번호 찾기(/forgot-password). 정의서 2장, 디자인 스펙 P-1·P-5, 카피 문서 1~2장(FP-*).
@@ -103,7 +102,7 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
     const statusMsg = remaining === 0 ? COPY.resendReady : requested?.resend ? COPY.resendDone : '';
     return (
       <section aria-labelledby="forgot-sent-title" className="flex flex-col">
-        <div className="flex size-14 items-center justify-center rounded-pill bg-n-1 text-indigo md:size-16">
+        <div className="flex size-14 items-center justify-center rounded-pill bg-brand-50 text-brand-700 md:size-16">
           <CheckIcon className="size-7 md:size-8" />
         </div>
         <h1 id="forgot-sent-title" ref={sentTitleRef} tabIndex={-1} className={STATUS_TITLE_CLASS}>
@@ -115,10 +114,10 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
             {COPY.sentBodyAfter}
           </p>
         </div>
-        <p className="mt-3 text-lg leading-[1.7] text-n-7 break-keep">{COPY.sentIgnore}</p>
+        <p className="mt-3 text-body-lg text-ink-body break-keep">{COPY.sentIgnore}</p>
 
-        <h2 className="mt-5 text-base font-semibold text-n-9">{COPY.noMailTitle}</h2>
-        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-base leading-[1.7] text-n-7 break-keep">
+        <h2 className="mt-5 text-body font-semibold text-ink">{COPY.noMailTitle}</h2>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-body text-ink-body break-keep">
           {COPY.noMail.map((t) => (
             <li key={t}>{t}</li>
           ))}
@@ -127,7 +126,7 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
         <div className="mt-8 flex flex-col gap-3">
           {resendError && (
             <div role="alert" className={NOTICE}>
-              <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+              <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
               <p>{ERROR_COPY[isFieldError(resendError) ? 'failed' : resendError]}</p>
             </div>
           )}
@@ -145,7 +144,7 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
               aria-busy={pending}
               aria-disabled={waiting ? true : undefined}
               aria-describedby={remaining !== 0 ? 'resend-hint' : undefined}
-              className={`${SECONDARY_BTN} disabled:cursor-not-allowed disabled:opacity-60 ${waiting ? '!cursor-not-allowed opacity-60' : ''}`}
+              className={`${SECONDARY_BTN} ${waiting ? '!cursor-not-allowed opacity-60' : ''}`}
             >
               {pending ? (
                 <>
@@ -158,7 +157,7 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
             </button>
           </form>
           {remaining !== 0 && (
-            <p id="resend-hint" className="text-sm leading-[1.6] text-n-6 break-keep">
+            <p id="resend-hint" className="text-small text-ink-muted break-keep">
               {COPY.resendWait}
               {waiting && <span aria-hidden="true"> {remaining}초</span>}
             </p>
@@ -198,7 +197,7 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
       <h1 id="forgot-title" tabIndex={-1} className={PAGE_TITLE_CLASS}>
         {COPY.title}
       </h1>
-      <p id="forgot-desc" className="mt-3 text-lg leading-[1.7] text-n-7 break-keep">
+      <p id="forgot-desc" className={PAGE_DESC_CLASS}>
         {COPY.desc}
       </p>
 
@@ -217,15 +216,15 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
       >
         {noticeError && (
           <div role="alert" className={NOTICE}>
-            <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+            <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
             <p>{ERROR_COPY[noticeError]}</p>
           </div>
         )}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="forgot-email" className="text-base font-semibold text-n-9">
+          <label htmlFor="forgot-email" className="text-body font-semibold text-ink">
             {COPY.label}
           </label>
-          <p id="forgot-email-hint" className="text-sm leading-[1.6] text-n-6 break-keep">
+          <p id="forgot-email-hint" className="text-small text-ink-muted break-keep">
             {COPY.help}
           </p>
           <input
@@ -253,12 +252,12 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
             }}
             aria-invalid={shownFieldError ? true : undefined}
             aria-describedby={describedBy}
-            className={INPUT_LG.replace(' pr-[76px]', '')}
+            className={INPUT_LG}
           />
           {/* role="alert": Enter로 제출하면 칸에 이미 포커스가 있어 aria-describedby만으로는 새 오류가 읽히지 않는다(P-5). */}
           {shownFieldError && (
-            <p id="forgot-email-error" role="alert" className="mt-1 flex gap-2 text-base leading-[1.6] text-n-9 break-keep">
-              <AlertIcon className="mt-0.5 size-5 shrink-0 text-danger-strong" />
+            <p id="forgot-email-error" role="alert" className="mt-1 flex gap-2 text-body text-ink break-keep">
+              <AlertIcon className="mt-0.5 size-5 shrink-0 text-negative-strong" />
               {ERROR_COPY[shownFieldError]}
             </p>
           )}
@@ -267,7 +266,7 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
           type="submit"
           disabled={pending}
           aria-busy={pending}
-          className={`${PRIMARY_BTN} disabled:cursor-not-allowed disabled:opacity-60`}
+          className={`${PRIMARY_BTN}`}
         >
           {pending ? (
             <>
@@ -288,15 +287,15 @@ export default function ForgotPasswordForm({ loggedIn = false }: { loggedIn?: bo
       {loggedIn && (
         <p className={`${NOTICE_INFO} mt-5`}>
           로그인한 상태라면{' '}
-          <Link href="/my" className={`text-indigo underline underline-offset-4 ${FOCUS_RING}`}>
+          <Link href="/my" className={`text-brand-700 underline underline-offset-4 ${FOCUS_RING}`}>
             마이페이지
           </Link>
           에서 바꿀 수 있어요.
         </p>
       )}
 
-      <div className="mt-5 flex flex-col gap-3 border-t border-n-3 pt-5">
-        <p className="text-base leading-[1.7] text-n-7 break-keep">{COPY.foot}</p>
+      <div className="mt-5 flex flex-col gap-3 border-t border-line pt-5">
+        <p className="text-body text-ink-body break-keep">{COPY.foot}</p>
         <SupportPhone hoursLabel="운영시간" />
       </div>
     </section>

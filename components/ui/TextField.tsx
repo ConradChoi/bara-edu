@@ -7,10 +7,12 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'className'> & {
   help?: string;
   // 있으면 도움말 자리에 오류 글을 보이고 칸을 오류 모양으로 바꾼다.
   error?: string;
+  // 다른 알림 상자 없이 이 글만으로 오류를 알릴 때 켠다(화면낭독기가 바로 읽는다).
+  announceError?: boolean;
   ref?: Ref<HTMLInputElement>;
 };
 
-export default function TextField({ id, label, help, error, ref, required, ...input }: Props) {
+export default function TextField({ id, label, help, error, announceError, ref, required, ...input }: Props) {
   const note = error ?? help;
   const noteId = note ? `${id}-note` : undefined;
   return (
@@ -33,7 +35,7 @@ export default function TextField({ id, label, help, error, ref, required, ...in
         } ${FOCUS}`}
       />
       {note && (
-        <p id={noteId} className={`text-small break-keep ${error ? 'text-negative-strong' : 'text-ink-muted'}`}>
+        <p id={noteId} role={error && announceError ? 'alert' : undefined} className={`text-small break-keep ${error ? 'text-negative-strong' : 'text-ink-muted'}`}>
           {note}
         </p>
       )}

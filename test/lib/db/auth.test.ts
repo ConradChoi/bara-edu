@@ -83,11 +83,11 @@ test('login email_not_confirmed → pendingConfirmation 상태(source: login —
 test('login 액션 문구: 잘못된 비밀번호·재설정 필요·429', async () => {
   fetchMock.mockResolvedValueOnce(apiError(401, 'unauthenticated', 'invalid_credentials'));
   expect(await actions.login(undefined, form({ email: 'a@b.kr', password: 'pw' }))).toEqual({
-    error: '이메일 또는 비밀번호가 올바르지 않아요',
+    error: '이메일이나 비밀번호가 맞지 않아요. 다시 입력해 주세요.',
   });
   fetchMock.mockResolvedValueOnce(apiError(401, 'unauthenticated', 'password_reset_required'));
   expect(await actions.login(undefined, form({ email: 'a@b.kr', password: 'pw' }))).toEqual({
-    error: '이메일 또는 비밀번호가 올바르지 않아요',
+    error: '이메일이나 비밀번호가 맞지 않아요. 다시 입력해 주세요.',
   });
   fetchMock.mockResolvedValueOnce(apiError(429, 'rate_limited', '...'));
   expect(await actions.login(undefined, form({ email: 'a@b.kr', password: 'pw' }))).toEqual({

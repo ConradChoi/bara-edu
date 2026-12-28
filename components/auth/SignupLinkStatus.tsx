@@ -4,8 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import ResendConfirmationForm from '@/components/auth/ResendConfirmationForm';
 import SupportPhone from '@/components/auth/SupportPhone';
-import { STATUS_DESC_CLASS as DESC_CLASS, STATUS_TITLE_CLASS as TITLE_CLASS } from '@/components/auth/styles';
-import { LINK_CLASS, LINK_INLINE_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/error/styles';
+import { LINK_CLASS, LINK_INLINE_CLASS, PRIMARY_BTN, SECONDARY_BTN, STATUS_DESC_CLASS as DESC_CLASS, STATUS_TITLE_CLASS as TITLE_CLASS } from '@/components/auth/styles';
 import { CircleCheckIcon, ClockIcon, LockIcon, WifiOffIcon } from '@/components/error/icons';
 
 // 가입 마무리 링크의 상태 화면(디자인 스펙 V-2.3~V-2.6, 문구 문서 4.4~4.7).
@@ -52,7 +51,7 @@ export default function SignupLinkStatus({
           <Link href="/sign-up" className={SECONDARY_BTN}>
             처음부터 다시 가입하기
           </Link>
-          <p className="mt-3 text-base leading-[1.7] text-n-7 break-keep">어려우면 전화로 문의해 주세요.</p>
+          <p className="mt-3 text-body text-ink-body break-keep">어려우면 전화로 문의해 주세요.</p>
           <SupportPhone />
         </>
       );
@@ -71,7 +70,7 @@ export default function SignupLinkStatus({
         <>
           <ResendConfirmationForm size="lg" />
           {/* 핵심 행동은 메일 다시 받기(채운 버튼 유지). 재설정은 바로 아래 한 줄(P-7 #2). */}
-          <p className="text-base leading-[1.7] text-n-7 break-keep">
+          <p className="text-body text-ink-body break-keep">
             비밀번호가 기억나지 않으면{' '}
             <Link href="/forgot-password" className={LINK_CLASS}>
               비밀번호 새로 정하기
@@ -84,7 +83,7 @@ export default function SignupLinkStatus({
           <Link href="/sign-in" className={LINK_CLASS}>
             이미 가입을 마쳤다면 로그인하기
           </Link>
-          <p className="mt-3 text-base leading-[1.7] text-n-7 break-keep">어려우면 전화로 문의해 주세요.</p>
+          <p className="mt-3 text-body text-ink-body break-keep">어려우면 전화로 문의해 주세요.</p>
           <SupportPhone />
         </>
       );
@@ -99,14 +98,14 @@ export default function SignupLinkStatus({
             로그인하기
           </Link>
           {/* 재설정이 먼저, 전화는 보조(카피 EP-EXPIRED-LINE과 같은 문구). 문장 안 링크라 인라인 변형을 쓴다. */}
-          <p className="mt-3 text-base leading-[1.7] text-n-7 break-keep">
+          <p className="mt-3 text-body text-ink-body break-keep">
             비밀번호가 기억나지 않으면{' '}
             <Link href="/forgot-password" className={LINK_INLINE_CLASS}>
               비밀번호 새로 정하기
             </Link>
             를 눌러 주세요.
           </p>
-          <p className="text-base leading-[1.7] text-n-7 break-keep">어려우면 전화로 문의해 주세요.</p>
+          <p className="text-body text-ink-body break-keep">어려우면 전화로 문의해 주세요.</p>
           <SupportPhone />
         </>
       );
@@ -139,7 +138,7 @@ export default function SignupLinkStatus({
 
   return (
     <section aria-labelledby="confirm-title" className="flex flex-col" data-status={status}>
-      <div className="flex size-14 items-center justify-center rounded-pill bg-n-1 text-indigo md:size-16">{icon}</div>
+      <div className="flex size-14 items-center justify-center rounded-pill bg-brand-50 text-brand-700 md:size-16">{icon}</div>
       <h1 id="confirm-title" ref={h1} tabIndex={-1} className={TITLE_CLASS}>
         {title}
       </h1>

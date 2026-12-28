@@ -21,7 +21,7 @@ import ResetPasswordPage, { metadata } from '@/app/(auth)/reset-password/page';
 const TOKEN = 'tok-SECRET-456';
 const html = async (token?: string | string[]) =>
   renderToStaticMarkup((await ResetPasswordPage({ searchParams: Promise.resolve(token === undefined ? {} : { token }) })) as ReactElement);
-const filledButtons = (h: string) => h.split('bg-indigo text-white').length - 1;
+const filledButtons = (h: string) => h.split('bg-brand-700 text-white').length - 1;
 
 beforeEach(() => {
   actionState = undefined;
@@ -85,7 +85,7 @@ test('만료·사용된 링크(expired): 폼 맨 위 알림 안에 [재설정 �
   expect(h).toContain('role="alert"');
   expect(h).toContain('비밀번호를 바꾸지 못했어요. 링크가 만료됐거나 이미 썼을 수 있어요. 새 메일을 받아 주세요.');
   expect(h).toContain('링크는 1시간 동안, 한 번만 쓸 수 있어요.');
-  expect(h).toMatch(/<a class="[^"]*border-indigo[^"]*" href="\/forgot-password">재설정 메일 다시 받기/);
+  expect(h).toMatch(/<a class="[^"]*border-brand-200[^"]*" href="\/forgot-password">재설정 메일 다시 받기/);
   expect(filledButtons(h)).toBe(1);
   // 알림(링크)이 칸보다 먼저 — 첫 탭 대상
   expect(h.indexOf('href="/forgot-password"')).toBeLessThan(h.indexOf('id="reset-password"'));

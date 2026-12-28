@@ -5,9 +5,8 @@ import Link from 'next/link';
 import { resetPassword, type ResetPasswordError, type ResetPasswordState } from '@/app/actions/auth';
 import PasswordField from '@/components/auth/PasswordField';
 import { ConfirmNote, usePasswordConfirm } from '@/components/auth/usePasswordConfirm';
-import { NOTICE } from '@/components/auth/styles';
+import { NOTICE, PRIMARY_BTN, SECONDARY_BTN } from '@/components/auth/styles';
 import { AlertIcon, RefreshIcon } from '@/components/error/icons';
-import { PRIMARY_BTN, SECONDARY_BTN } from '@/components/error/styles';
 import { FIELD_MESSAGES, LIMITS, MSG_PASSWORD_MISMATCH_CLIENT } from '@/lib/form-messages';
 
 // 재설정 메일 링크(/reset-password?token=)의 새 비밀번호 화면(정의서 3장, 디자인 스펙 P-2, 카피 문서 4장 RP-*).
@@ -72,10 +71,10 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       {serverError === 'expired' && (
         <div role="alert" className={`${NOTICE} flex-col`}>
           <div className="flex gap-3">
-            <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+            <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
             <div className="flex flex-col gap-1">
               <p>비밀번호를 바꾸지 못했어요. 링크가 만료됐거나 이미 썼을 수 있어요. 새 메일을 받아 주세요.</p>
-              <p className="text-n-7">링크는 1시간 동안, 한 번만 쓸 수 있어요.</p>
+              <p className="text-ink-body">링크는 1시간 동안, 한 번만 쓸 수 있어요.</p>
             </div>
           </div>
           <Link href="/forgot-password" className={`${SECONDARY_BTN} mt-1`}>
@@ -85,12 +84,12 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       )}
       {serverError === 'unavailable' && (
         <div role="alert" className={NOTICE}>
-          <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+          <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
           <p>지금 연결이 원활하지 않아요. 입력한 내용은 그대로예요. 잠시 후 다시 눌러 주세요.</p>
         </div>
       )}
 
-      <p id={NOTE_ID} className="text-base leading-[1.7] text-n-7 break-keep">
+      <p id={NOTE_ID} className="text-body text-ink-body break-keep">
         새 비밀번호를 정해 주세요. 변경하면 모든 기기에서 로그아웃돼요.
       </p>
 
@@ -118,8 +117,8 @@ export default function ResetPasswordForm({ token }: { token: string }) {
           ref={pwRef}
         />
         {pwError && (
-          <p id={PW_ERROR_ID} role="alert" className="flex gap-2 text-base leading-[1.6] text-n-9 break-keep">
-            <AlertIcon className="mt-0.5 size-5 shrink-0 text-danger-strong" />
+          <p id={PW_ERROR_ID} role="alert" className="flex gap-2 text-body text-ink break-keep">
+            <AlertIcon className="mt-0.5 size-5 shrink-0 text-negative-strong" />
             {pwError}
           </p>
         )}
@@ -148,8 +147,8 @@ export default function ResetPasswordForm({ token }: { token: string }) {
           ref={confirmRef}
         />
         {serverMismatch ? (
-          <p id={CONFIRM_ERROR_ID} role="alert" className="flex gap-2 text-base leading-[1.6] text-n-9 break-keep">
-            <AlertIcon className="mt-0.5 size-5 shrink-0 text-danger-strong" />
+          <p id={CONFIRM_ERROR_ID} role="alert" className="flex gap-2 text-body text-ink break-keep">
+            <AlertIcon className="mt-0.5 size-5 shrink-0 text-negative-strong" />
             {MSG_PASSWORD_MISMATCH_CLIENT}
           </p>
         ) : (
@@ -157,7 +156,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
         )}
       </div>
 
-      <button type="submit" disabled={pending} aria-busy={pending} className={`${PRIMARY_BTN} disabled:cursor-not-allowed disabled:opacity-60`}>
+      <button type="submit" disabled={pending} aria-busy={pending} className={`${PRIMARY_BTN}`}>
         {pending ? (
           <>
             <RefreshIcon className="size-5 animate-spin motion-reduce:animate-none" />

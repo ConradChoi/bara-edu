@@ -1,14 +1,25 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signup, login, type AuthFormState } from '@/app/actions/auth';
 import { siteConfig } from '@/data/site-config';
 import ResendConfirmationForm from '@/components/auth/ResendConfirmationForm';
 import PasswordField from '@/components/auth/PasswordField';
 import { ConfirmNote, usePasswordConfirm } from '@/components/auth/usePasswordConfirm';
+import {
+  LINK_CLASS,
+  LINK_INLINE_CLASS,
+  NOTICE,
+  PAGE_DESC_CLASS,
+  PAGE_TITLE_CLASS,
+  PRIMARY_BTN,
+  SECONDARY_BTN,
+} from '@/components/auth/styles';
 import { AlertIcon } from '@/components/error/icons';
-import { LINK_CLASS, LINK_INLINE_CLASS } from '@/components/error/styles';
+import ChoiceField from '@/components/ui/ChoiceField';
+import TextField from '@/components/ui/TextField';
+import { LIMITS, MSG_BAD_CREDENTIALS } from '@/lib/form-messages';
 
 const initialState: AuthFormState = undefined;
 
@@ -20,91 +31,40 @@ type AuthFormProps = {
 };
 
 export default function AuthForm({ mode, redirectTo, defaultEmail }: AuthFormProps) {
-  const action = mode === 'signup' ? signup : login;
-  const [state, formAction, pending] = useActionState(action, initialState);
+  const isSignup = mode === 'signup';
+  const [state, formAction, pending] = useActionState(isSignup ? signup : login, initialState);
+  // 오류 응답 뒤에도 남기려고 제어 입력으로 둔다(React는 액션이 끝나면 나머지 칸을 비운다).
+  // 로그인 비밀번호만 비운다 — 틀렸을 때 새로 적게.
+  const [email, setEmail] = useState(isSignup ? (defaultEmail ?? '') : '');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
+  // 체크 칸은 checked로 두면 액션 뒤 초기화 때 화면에서만 풀린다. defaultChecked로 두면 고른 값으로 초기화된다.
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
   // 두 비밀번호 칸의 [보기]는 같은 상태를 공유한다 — 어느 쪽을 눌러도 두 칸이 함께 보이고 숨겨진다(대표 판단).
   const [shown, setShown] = useState(false);
-  const { note, warned, compare, pwRef, confirmRef } = usePasswordConfirm();
+  const { note, warned, compare, pwRef, confirmRef, invalid } = usePasswordConfirm();
+  const loginPwRef = useRef<HTMLInputElement>(null);
+
+  const error = state && 'error' in state ? state.error : null;
+  const badCredentials = !isSignup && error === MSG_BAD_CREDENTIALS;
+
+  useEffect(() => {
+    if (badCredentials) loginPwRef.current?.focus();
+  }, [state, badCredentials]);
 
   if (state && 'pendingConfirmation' in state) {
-    // 로그인 쪽은 메일을 새로 보내지 않았으므로 "보냈어요"라고 하지 않는다(문구 문서 4장 코드 요청 3, 방법 A).
-    // 가입 쪽은 가입 여부를 숨기려고 신규·기존 모두 같은 문구를 쓴다(대표 결정 2026-11-25).
-    if (state.source === 'login') {
-      return (
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <p className="text-[15px] font-semibold text-n-9">이메일 인증이 아직 끝나지 않았어요</p>
-            <p className="text-[14px] leading-relaxed text-n-7">
-              받은 인증 메일의 링크를 눌러 주세요. 링크를 열면 가입할 때 정한 비밀번호를 한 번 더 입력해요. 메일이 없으면 아래에서 다시 받을 수 있어요.
-            </p>
-          </div>
-          {/* 비밀번호가 맞은 사람에게만 보이는 화면이라 "가입도 함께 끝나요"라고 말해도 열거가 아니다(카피 EP-PENDING-LOGIN). 재전송보다 먼저 둔다(P-3). */}
-          <div className="flex flex-col gap-1">
-            <p className="text-[14px] leading-relaxed text-n-7">
-              가입할 때 정한 비밀번호가 기억나지 않나요? 비밀번호를 새로 정하면 가입도 함께 끝나요.
-            </p>
-            <Link href="/forgot-password" className={`${LINK_CLASS} self-start`}>
-              비밀번호 새로 정하기
-            </Link>
-          </div>
-          <div className="flex flex-col gap-2 border-t border-n-3 pt-4">
-            <ResendConfirmationForm defaultEmail={state.email} />
-          </div>
-          <Link href="/sign-in" className="text-center text-[13px] font-medium text-pink-ink">
-            로그인 화면으로
-          </Link>
-        </div>
-      );
-    }
-    return (
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <p className="text-[15px] font-semibold text-n-9">메일을 보냈어요</p>
-          <p className="text-[14px] leading-relaxed text-n-7">
-            <span className="font-semibold text-n-9">{state.email}</span>로 안내 메일을 보냈어요. 메일함을 확인해 주세요.
-          </p>
-          <p className="text-[14px] leading-relaxed text-n-7">
-            가입이 처음이면 메일 안의 링크를 열고, 방금 정한 비밀번호를 한 번 더 입력해 주세요. 그러면 가입이 끝나요.
-          </p>
-        </div>
-        <div className="flex flex-col gap-1 text-[12.5px] leading-relaxed text-n-6">
-          <p>몇 분이 지나도 메일이 없다면 스팸메일함을 확인해 주세요.</p>
-          <p>입력한 이메일 주소가 맞는지도 확인해 주세요.</p>
-          <p>
-            그래도 없으면 전화로 문의해 주세요. {siteConfig.phone}
-            {siteConfig.supportHours ? ` (${siteConfig.supportHours})` : ''}
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 border-t border-n-3 pt-4">
-          <p className="text-[12.5px] text-n-6">메일이 오지 않았거나 인증 링크가 만료됐나요? 아래에서 메일을 다시 받을 수 있어요.</p>
-          <ResendConfirmationForm defaultEmail={state.email} />
-          {/* 가입 여부를 암시하는 "이미"·"다시"를 쓰지 않는다(카피 EP-SIGNUP-DONE) */}
-          <p className="text-[12.5px] text-n-6">
-            비밀번호가 기억나지 않으면{' '}
-            <Link href="/forgot-password" className={LINK_INLINE_CLASS}>
-              비밀번호 찾기
-            </Link>
-            를 눌러 주세요.
-          </p>
-        </div>
-        <div className="flex flex-col items-center gap-2">
-          <Link href="/sign-in" className="text-center text-[13px] font-medium text-pink-ink">
-            로그인 화면으로
-          </Link>
-          <Link href="/sign-up" className="text-center text-[12.5px] text-n-6 underline">
-            이메일 주소를 잘못 썼다면 처음부터 다시 쓰기
-          </Link>
-        </div>
-      </div>
-    );
+    return state.source === 'login' ? <LoginPending email={state.email} /> : <SignupSent email={state.email} />;
   }
 
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-[18px]"
       onSubmit={(e) => {
-        if (mode !== 'signup') return;
+        if (!isSignup) return;
         // 제출 때 평문이 화면에 남지 않게 숨김으로 되돌린다(값은 그대로).
         setShown(false);
         const result = compare({ emptyIsError: true });
@@ -114,156 +74,223 @@ export default function AuthForm({ mode, redirectTo, defaultEmail }: AuthFormPro
         }
       }}
     >
-      {mode === 'signup' && (
-        <Field label="이름" name="name" placeholder="이름을 입력하세요" required />
+      <div>
+        <h1 className={PAGE_TITLE_CLASS}>{isSignup ? '회원가입' : '로그인'}</h1>
+        <p className={PAGE_DESC_CLASS}>
+          {isSignup ? '가입하면 강좌를 신청하고 진단 결과를 모아 볼 수 있어요.' : '이메일과 비밀번호를 입력해 주세요.'}
+        </p>
+      </div>
+
+      {isSignup && (
+        <TextField
+          id="name"
+          name="name"
+          label="이름"
+          placeholder="이름을 입력하세요"
+          autoComplete="name"
+          required
+          maxLength={LIMITS.name}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       )}
-      <Field
-        label="이메일"
+      <TextField
+        id="email"
         name="email"
         type="email"
-        placeholder="name@example.com"
+        label="이메일"
+        placeholder="example@email.com"
+        help={isSignup ? '이 주소로 확인 메일을 보내요.' : undefined}
+        autoComplete={isSignup ? 'email' : 'username'}
+        autoCapitalize="none"
+        spellCheck={false}
         required
-        defaultValue={mode === 'signup' ? defaultEmail : undefined}
+        maxLength={LIMITS.email}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
       />
-      {mode === 'signup' ? (
+      {isSignup ? (
         <>
           <PasswordField
             id="password"
             name="password"
             label="비밀번호"
-            hint="8자 이상 입력해 주세요"
+            hint="8자 이상 입력해 주세요."
             shown={shown}
             onToggle={() => setShown((v) => !v)}
             toggleName="비밀번호"
             controls="password passwordConfirm"
             autoComplete="new-password"
             required
-            maxLength={200}
+            maxLength={LIMITS.password}
             ref={pwRef}
-            onChange={() => warned && compare({ emptyIsError: false })}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (warned) compare({ emptyIsError: false });
+            }}
           />
           <div className="flex flex-col gap-2">
             <PasswordField
               id="passwordConfirm"
               name="passwordConfirm"
               label="비밀번호 확인"
-              hint="위에 입력한 비밀번호를 한 번 더 입력해 주세요. 다음 단계에서 이 비밀번호가 다시 필요해요."
+              hint="한 번 더 입력해 주세요. 다음 단계에서 이 비밀번호가 다시 필요해요."
               shown={shown}
               onToggle={() => setShown((v) => !v)}
               toggleName="비밀번호 확인"
               controls="password passwordConfirm"
               autoComplete="new-password"
               required
-              maxLength={200}
-              invalid={note === 'mismatch' || note === 'empty'}
-              describedBy={note === 'mismatch' || note === 'empty' ? 'passwordConfirm-note' : undefined}
+              maxLength={LIMITS.password}
+              invalid={invalid}
+              describedBy={invalid ? 'passwordConfirm-note' : undefined}
               ref={confirmRef}
-              onChange={() => warned && compare({ emptyIsError: false })}
+              value={passwordConfirm}
+              onChange={(e) => {
+                setPasswordConfirm(e.target.value);
+                if (warned) compare({ emptyIsError: false });
+              }}
               onBlur={() => compare({ emptyIsError: false })}
             />
             <ConfirmNote id="passwordConfirm-note" note={note} />
           </div>
+          <TextField
+            id="phone"
+            name="phone"
+            type="tel"
+            label="연락처 (선택)"
+            placeholder="010-0000-0000"
+            autoComplete="tel"
+            maxLength={LIMITS.phone}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <div className="flex flex-col">
+            <ChoiceField type="checkbox" name="agreeTerms" required defaultChecked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)}>
+              <Link href="/legal/terms" target="_blank" className={LINK_INLINE_CLASS}>
+                이용약관
+              </Link>
+              에 동의합니다 (필수)
+            </ChoiceField>
+            <ChoiceField type="checkbox" name="agreePrivacy" required defaultChecked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)}>
+              <Link href="/legal/privacy" target="_blank" className={LINK_INLINE_CLASS}>
+                개인정보 수집·이용
+              </Link>
+              에 동의합니다 (필수)
+            </ChoiceField>
+          </div>
         </>
       ) : (
-        <div className="flex flex-col gap-1">
-          <Field label="비밀번호" name="password" type="password" placeholder="비밀번호를 입력하세요" required />
-          {/* 비밀번호 칸 바로 아래, 왼쪽 정렬(P-3). 이메일은 URL로 넘기지 않는다(대표 결정 6). */}
-          <Link href="/forgot-password" className={`${LINK_CLASS} self-start`}>
-            비밀번호를 잊으셨나요?
-          </Link>
-        </div>
+        <TextField
+          id="password"
+          name="password"
+          type="password"
+          label="비밀번호"
+          error={badCredentials && !pending ? error : undefined}
+          announceError
+          autoComplete="current-password"
+          required
+          ref={loginPwRef}
+        />
       )}
-      {mode === 'signup' && <Field label="연락처" name="phone" placeholder="010-0000-0000" />}
-      {mode === 'signup' && (
-        <div className="flex flex-col gap-2">
-          <label className="flex items-center gap-2 text-[12.5px] text-n-7">
-            <input type="checkbox" name="agreeTerms" required className="h-4 w-4" />
-            <Link href="/legal/terms" target="_blank" className="underline">
-              이용약관
-            </Link>
-            에 동의합니다 (필수)
-          </label>
-          <label className="flex items-center gap-2 text-[12.5px] text-n-7">
-            <input type="checkbox" name="agreePrivacy" required className="h-4 w-4" />
-            <Link href="/legal/privacy" target="_blank" className="underline">
-              개인정보 수집·이용
-            </Link>
-            에 동의합니다 (필수)
-          </label>
-        </div>
-      )}
-      {mode === 'signin' && redirectTo && (
-        <input type="hidden" name="redirect" value={redirectTo} />
+      {!isSignup && redirectTo && <input type="hidden" name="redirect" value={redirectTo} />}
+
+      {error && !badCredentials && (
+        <p role="alert" className={NOTICE}>
+          <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
+          {error}
+        </p>
       )}
 
-      {state && 'error' in state &&
-        (mode === 'signup' ? (
-          <p className="flex gap-3 rounded-md border-l-4 border-danger bg-n-1 px-4 py-3 text-base leading-[1.6] text-n-9 break-keep">
-            <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
-            {state.error}
-          </p>
-        ) : (
-          <p className="text-[12.5px] text-danger-strong">{state.error}</p>
-        ))}
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-[46px] rounded-pill bg-pink-deep text-[14px] font-semibold text-white disabled:opacity-60"
-      >
-        {pending ? '처리 중...' : mode === 'signup' ? '가입하기' : '로그인'}
+      <button type="submit" disabled={pending} aria-busy={pending} className={PRIMARY_BTN}>
+        {isSignup ? (pending ? '가입하는 중이에요' : '가입하기') : pending ? '로그인하는 중이에요' : '로그인'}
       </button>
 
-      <p className="text-center text-[12px] text-n-6">
-        {mode === 'signup' ? (
-          <>
-            이미 계정이 있으신가요?{' '}
-            <Link href="/sign-in" className="font-medium text-pink-ink">
-              로그인
-            </Link>
-          </>
-        ) : (
-          <>
-            계정이 없으신가요?{' '}
-            <Link href="/sign-up" className="font-medium text-pink-ink">
-              회원가입
-            </Link>
-          </>
-        )}
+      {/* 이메일은 URL로 넘기지 않는다(대표 결정 6). */}
+      {!isSignup && (
+        <Link href="/forgot-password" className={`${LINK_CLASS} -my-2.5 self-start`}>
+          비밀번호를 잊으셨나요?
+        </Link>
+      )}
+
+      <p className="flex flex-wrap items-center gap-x-2.5 border-t border-line pt-2 text-body text-ink-body">
+        {isSignup ? '이미 가입했나요?' : '처음 오셨나요?'}
+        <Link href={isSignup ? '/sign-in' : '/sign-up'} className={LINK_CLASS}>
+          {isSignup ? '로그인' : '회원가입'}
+        </Link>
       </p>
     </form>
   );
 }
 
-function Field({
-  label,
-  name,
-  type = 'text',
-  placeholder,
-  required,
-  defaultValue,
-}: {
-  label: string;
-  name: string;
-  type?: string;
-  placeholder: string;
-  required?: boolean;
-  defaultValue?: string;
-}) {
+// 폼 대신 나타나는 안내. 화면이 바뀐 것을 알 수 있게 제목으로 초점을 옮긴다.
+function PendingTitle({ children }: { children: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
   return (
-    <label className="flex flex-col gap-1.5 text-[13px]">
-      <span className="text-n-7">
-        {label}
-        {required && ' *'}
-      </span>
-      <input
-        name={name}
-        type={type}
-        placeholder={placeholder}
-        required={required}
-        defaultValue={defaultValue}
-        className="h-11 rounded-md border border-n-3 bg-n-1 px-3 text-[13px] text-n-9 outline-none placeholder:text-n-6 focus:border-pink"
-      />
-    </label>
+    <h1 ref={ref} tabIndex={-1} className={PAGE_TITLE_CLASS}>
+      {children}
+    </h1>
+  );
+}
+
+// 가입한 뒤. 가입 여부를 숨기려고 신규·기존 모두 같은 문구를 쓴다(대표 결정 2026-11-25).
+// 같은 주소로 가는 링크는 <a>로 둔다 — Link는 폼 상태가 남아 이 안내가 그대로 보인다.
+function SignupSent({ email }: { email: string }) {
+  return (
+    <div className="flex flex-col gap-3.5">
+      <PendingTitle>메일을 확인해 주세요</PendingTitle>
+      <p className="text-body text-ink-body break-keep">
+        <span className="break-all font-semibold text-ink">{email}</span>로 안내 메일을 보냈어요. 가입이 처음이면 메일 안의 링크를 열고 방금 정한
+        비밀번호를 한 번 더 입력해 주세요. 그러면 가입이 끝나요.
+      </p>
+      <p className="text-small text-ink-muted break-keep">
+        몇 분이 지나도 메일이 안 보이면 스팸메일함도 확인해 주세요. 그래도 없으면 전화로 문의해 주세요. {siteConfig.phone}
+        {siteConfig.supportHours ? ` (${siteConfig.supportHours})` : ''}
+      </p>
+      <div className="flex flex-col gap-3 pt-1">
+        <ResendConfirmationForm defaultEmail={email} />
+        <Link href="/sign-in" className={PRIMARY_BTN}>
+          로그인 화면으로
+        </Link>
+      </div>
+      {/* 가입 여부를 암시하는 "이미"·"다시"를 쓰지 않는다(카피 EP-SIGNUP-DONE) */}
+      <p className="text-small text-ink-muted break-keep">
+        비밀번호가 기억나지 않으면{' '}
+        <Link href="/forgot-password" className={LINK_INLINE_CLASS}>
+          비밀번호 찾기
+        </Link>
+        를 눌러 주세요.
+      </p>
+      <a href="/sign-up" className={`${LINK_CLASS} self-start`}>
+        이메일 주소를 잘못 썼다면 처음부터 다시 쓰기
+      </a>
+    </div>
+  );
+}
+
+// 인증을 끝내지 않은 계정으로 로그인했을 때. 메일을 새로 보내지 않았으므로 "보냈어요"라고 하지 않는다.
+// 비밀번호가 맞은 사람에게만 보이는 화면이라 "가입도 함께 끝나요"라고 말해도 열거가 아니다(카피 EP-PENDING-LOGIN).
+function LoginPending({ email }: { email: string }) {
+  return (
+    <div className="flex flex-col gap-3.5">
+      <PendingTitle>이메일 인증이 아직 끝나지 않았어요</PendingTitle>
+      <p className="text-body text-ink-body break-keep">
+        받은 인증 메일의 링크를 눌러 주세요. 링크를 열면 가입할 때 정한 비밀번호를 한 번 더 입력해요. 메일이 없으면 아래에서 다시 받을 수 있어요.
+      </p>
+      <p className="text-body text-ink-body break-keep">
+        가입할 때 정한 비밀번호가 기억나지 않나요? 비밀번호를 새로 정하면 가입도 함께 끝나요.
+      </p>
+      <div className="flex flex-col gap-3 pt-1">
+        <Link href="/forgot-password" className={SECONDARY_BTN}>
+          비밀번호 새로 정하기
+        </Link>
+        <ResendConfirmationForm defaultEmail={email} />
+        <a href="/sign-in" className={PRIMARY_BTN}>
+          로그인 화면으로
+        </a>
+      </div>
+    </div>
   );
 }

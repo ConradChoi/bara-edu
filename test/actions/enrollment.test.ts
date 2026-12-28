@@ -44,10 +44,11 @@ import { applyToCourse } from '@/app/actions/enrollment';
 
 const CID = 'course-1';
 const SLUG = 'my-course';
+const DONE = `REDIRECT:/courses/${SLUG}/apply/done`; // 신청 완료 화면
 const DAY = 24 * 60 * 60 * 1000;
 const ok = (data: unknown): Result => ({ data, error: null });
 const fail: Result = { data: null, error: { message: 'boom' } };
-const form = (fields: Record<string, string | File> = { agree: 'on' }) => {
+const form = (fields: Record<string, string | File> = { agreeTerms: 'on', agreePrivacy: 'on' }) => {
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   return fd;
@@ -96,8 +97,10 @@ test('프로필이 active가 아니거나(탈퇴) 없으면 /sign-in, 아무것�
 const applyCalls = () => applyEnrollment.mock.calls.length;
 const wrote = () => ops.filter((o) => o.action !== 'select');
 
-test('약관 동의가 없으면 agree-required', async () => {
-  expect(await run(form({}))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=agree-required`);
+test('동의 두 가지 중 하나라도 없으면 agree-required', async () => {
+  for (const fields of [{}, { agreeTerms: 'on' }, { agreePrivacy: 'on' }, { agree: 'on' }] as Record<string, string>[]) {
+    expect(await run(form(fields))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=agree-required`);
+  }
   expect(applyCalls()).toBe(0);
 });
 
@@ -107,8 +110,8 @@ test('강좌가 없으면 강좌 페이지로', async () => {
   expect(applyCalls()).toBe(0);
 });
 
-test('신규 신청: API 오퍼레이션을 courseId로 한 번 부르고 강좌 페이지로 (프로필은 그대로면 갱신하지 않는다)', async () => {
-  expect(await run()).toBe(`REDIRECT:/courses/${SLUG}`);
+test('신규 신청: API 오퍼레이션을 courseId로 한 번 부르고 신청 완료 화면으로 (프로필은 그대로면 갱신하지 않는다)', async () => {
+  expect(await run()).toBe(DONE);
   expect(applyEnrollment).toHaveBeenCalledWith(CID);
   expect(applyCalls()).toBe(1);
   expect(wrote()).toHaveLength(0);
@@ -117,9 +120,9 @@ test('신규 신청: API 오퍼레이션을 courseId로 한 번 부르고 강좌
 
 test('이미 승인됐거나 입금 기한이 남은 신청은 사진·프로필·API 쓰기 전에 강좌 페이지로(중복 방지)', async () => {
   existing = { id: 'e1', status: 'approved', payment_due_at: new Date(Date.now() - DAY).toISOString() };
-  expect(await run(form({ agree: 'on', address: '새 주소', photo: photo() }))).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소', photo: photo() }))).toBe(`REDIRECT:/courses/${SLUG}`);
   existing = { id: 'e1', status: 'pending', payment_due_at: new Date(Date.now() + DAY).toISOString() };
-  expect(await run(form({ agree: 'on', address: '새 주소', photo: photo() }))).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소', photo: photo() }))).toBe(`REDIRECT:/courses/${SLUG}`);
   expect(applyCalls()).toBe(0);
   expect(uploadMemberPhoto).not.toHaveBeenCalled();
   expect(wrote()).toHaveLength(0);
@@ -131,12 +134,12 @@ test.each([
   ['pending', new Date(Date.now() - DAY).toISOString()], // 입금 기한 초과
 ])('재신청(%s)은 막지 않고 API로 넘긴다', async (status, due) => {
   existing = { id: 'e1', status, payment_due_at: due };
-  expect(await run()).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run()).toBe(DONE);
   expect(applyCalls()).toBe(1);
 });
 
 test('모집 상태가 아니거나(closed) 정원이 찼으면 사진·프로필·API 쓰기 전에 거절', async () => {
-  const input = () => form({ agree: 'on', address: '새 주소', photo: photo() });
+  const input = () => form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소', photo: photo() });
   course = { status: 'closed', seats: 10, requires_certificate_info: true, recruit_status: 'open', end_date: null };
   expect(await run(input())).toBe(`REDIRECT:/courses/${SLUG}`);
   course = { status: 'active', seats: 2, requires_certificate_info: true, recruit_status: 'open', end_date: null };
@@ -146,7 +149,7 @@ test('모집 상태가 아니거나(closed) 정원이 찼으면 사진·프로�
   expect(uploadMemberPhoto).not.toHaveBeenCalled();
   expect(wrote()).toHaveLength(0);
   seatsTaken = { [CID]: 1 };
-  await run(form({ agree: 'on' }));
+  await run(form({ agreeTerms: 'on', agreePrivacy: 'on' }));
   course = { status: 'upcoming', seats: 5, requires_certificate_info: false, recruit_status: 'open', end_date: null };
   seatsTaken = {};
   await run();
@@ -171,7 +174,7 @@ test('API의 최종 판단: closed·full·already_active·course_not_found는 �
 test('자격증 정보가 필요 없는 강좌는 주소·사진을 묻지 않는다', async () => {
   course = { status: 'active', seats: 10, requires_certificate_info: false, recruit_status: 'open', end_date: null };
   profile = { status: 'active', address: null, photo_path: null };
-  expect(await run()).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run()).toBe(DONE);
   expect(applyCalls()).toBe(1);
   expect(uploadMemberPhoto).not.toHaveBeenCalled();
 });
@@ -186,7 +189,7 @@ test('자격증 정보 필요: 주소가 어디에도 없으면 address-required
 
 test('새 주소·사진을 보내면 업로드 후 프로필을 갱신하고 그 다음에 신청한다 (주소는 앞뒤 공백 제거)', async () => {
   profile = { status: 'active', address: null, photo_path: null };
-  expect(await run(form({ agree: 'on', address: '  부산시 1  ', photo: photo() }))).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '  부산시 1  ', photo: photo() }))).toBe(DONE);
   expect(uploadMemberPhoto).toHaveBeenCalledTimes(1);
   const [upd] = writes('profiles');
   expect(upd.values).toEqual({ address: '부산시 1', photo_path: 'u1/photo' });
@@ -195,18 +198,18 @@ test('새 주소·사진을 보내면 업로드 후 프로필을 갱신하고 �
 });
 
 test('저장된 주소·사진이 있으면 새 입력 없이도 재사용한다', async () => {
-  expect(await run(form({ agree: 'on', address: '   ' }))).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '   ' }))).toBe(DONE);
   expect(writes('profiles')).toHaveLength(0);
   expect(applyCalls()).toBe(1);
 });
 
 test('빈 파일(size 0)은 업로드하지 않는다', async () => {
-  expect(await run(form({ agree: 'on', photo: new File([], 'empty.jpg') }))).toBe(`REDIRECT:/courses/${SLUG}`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', photo: new File([], 'empty.jpg') }))).toBe(DONE);
   expect(uploadMemberPhoto).not.toHaveBeenCalled();
 });
 
 test('사진 오류 매핑: too-large, invalid, failed(→photo-failed)', async () => {
-  const withPhoto = () => form({ agree: 'on', photo: photo() });
+  const withPhoto = () => form({ agreeTerms: 'on', agreePrivacy: 'on', photo: photo() });
   upload = { error: 'too-large' };
   expect(await run(withPhoto())).toBe(`REDIRECT:/courses/${SLUG}/apply?error=photo-too-large`);
   upload = { error: 'invalid' };
@@ -219,14 +222,14 @@ test('사진 오류 매핑: too-large, invalid, failed(→photo-failed)', async 
 
 test('프로필 갱신 실패 → conflict, 신청은 하지 않는다', async () => {
   handlers['update:profiles'] = () => fail;
-  expect(await run(form({ agree: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=conflict`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=conflict`);
   expect(applyCalls()).toBe(0);
 });
 
 test('모집 준비 중·모집 마감·종료일이 지난 강좌는 저장 없이 강좌 페이지로 돌려보낸다', async () => {
   for (const patch of [{ recruit_status: 'preparing' }, { recruit_status: 'closed' }, { end_date: '2020-01-01' }]) {
     course = { status: 'active', seats: 10, requires_certificate_info: true, recruit_status: 'open', end_date: null, ...patch };
-    expect(await run(form({ agree: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}`);
+    expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}`);
   }
   expect(writes('profiles')).toHaveLength(0);
   expect(applyCalls()).toBe(0);

@@ -151,7 +151,7 @@ test('login: 429는 요청이 많다는 문구, 연결 실패는 연결 문구, 
   fetchMock.mockRejectedValueOnce(new Error('down'));
   expect(await actions.login(undefined, form({ email: 'a@b.kr', password: 'pw' }))).toEqual({ error: '지금 연결이 원활하지 않아요. 잠시 후 다시 눌러 주세요' });
   fetchMock.mockClear();
-  expect(await actions.login(undefined, form({ email: 'a@b.kr', password: 'p'.repeat(201) }))).toEqual({ error: '이메일 또는 비밀번호가 올바르지 않아요' });
+  expect(await actions.login(undefined, form({ email: 'a@b.kr', password: 'p'.repeat(201) }))).toEqual({ error: '이메일이나 비밀번호가 맞지 않아요. 다시 입력해 주세요.' });
   expect(await actions.login(undefined, form({ email: '홍길동@예시.kr', password: 'pw' }))).toEqual({ error: '올바른 이메일 형식이 아니에요' });
   expect(fetchMock).not.toHaveBeenCalled();
 });
@@ -246,7 +246,7 @@ test('login: 400 + field=email → 이메일 형식 문구, field=password → �
   fetchMock.mockResolvedValueOnce(v400('email'));
   expect(await run()).toEqual({ error: '올바른 이메일 형식이 아니에요' });
   fetchMock.mockResolvedValueOnce(v400('password'));
-  expect(await run()).toEqual({ error: '이메일 또는 비밀번호가 올바르지 않아요' });
+  expect(await run()).toEqual({ error: '이메일이나 비밀번호가 맞지 않아요. 다시 입력해 주세요.' });
   fetchMock.mockResolvedValueOnce(v400());
   expect(await run()).toEqual({ error: '잠시 후 다시 시도해 주세요' });
 });

@@ -37,7 +37,7 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
   const canCopy = useBrowserSupport(hasClipboard) === true && !copyBroken;
   const canPrint = useBrowserSupport(hasPrint);
   const checkRef = useRef<HTMLInputElement>(null);
-  const body = size === 'lg' ? 'text-base' : 'text-[14px]';
+  const body = size === 'lg' ? 'text-body' : 'text-[14px]';
 
   // 체크 전에 창을 닫으려 하면 브라우저 기본 확인(보조 수단, T-5.4)
   useEffect(() => {
@@ -53,9 +53,9 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
   return (
     <div className="flex flex-col gap-5">
       {lead}
-      <p className={`${body} leading-[1.7] text-n-7 break-keep`}>{C['MFA-RC-WHAT']}</p>
-      <div role="note" className={`flex gap-3 rounded-md border border-l-4 border-n-3 border-l-warning bg-n-1 px-4 py-3 ${body} leading-[1.6] text-n-9 break-keep`}>
-        <AlertIcon className="mt-0.5 size-5 shrink-0 text-warning-strong" />
+      <p className={`${body} text-ink-body break-keep`}>{C['MFA-RC-WHAT']}</p>
+      <div role="note" className={`flex gap-3 rounded-control bg-caution-soft px-4 py-3 ${body} text-ink break-keep`}>
+        <AlertIcon className="mt-0.5 size-5 shrink-0 text-caution-strong" />
         <div className="flex flex-col gap-1">
           <p>{C['MFA-RC-ONCE-1']}</p>
           <p className="font-semibold">{C['MFA-RC-ONCE-2']}</p>
@@ -63,13 +63,13 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
       </div>
 
       <section aria-label={C['MFA-RC-LIST-LABEL']}>
-        <ol id="rc-list" className="grid grid-cols-1 gap-y-2 rounded-md border-2 border-n-5 bg-n-1 p-4 sm:grid-cols-2 sm:gap-x-6">
+        <ol id="rc-list" className="grid grid-cols-1 gap-y-2 rounded-control border-2 border-line-strong bg-surface-subtle p-4 sm:grid-cols-2 sm:gap-x-6">
           {codes.map((code, i) => (
             <li key={code} className="flex items-baseline gap-3">
-              <span aria-hidden="true" className="w-6 text-base text-n-6">
+              <span aria-hidden="true" className="w-6 text-body text-ink-muted">
                 {i + 1}.
               </span>
-              <SpokenCode code={code} className="font-mono text-xl tracking-wide text-n-9" />
+              <SpokenCode code={code} className="font-mono text-xl tracking-wide text-ink" />
             </li>
           ))}
         </ol>
@@ -108,13 +108,13 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
           </button>
         )}
       </div>
-      <p id="rc-copy-status" aria-live="polite" className={`${body} text-n-8 empty:hidden`}>
+      <p id="rc-copy-status" aria-live="polite" className={`${body} text-ink-body empty:hidden`}>
         {copied ? C['MFA-RC-COPIED'] : ''}
       </p>
-      {(canPrint === false || printFailed) && <p className={`${body} leading-[1.6] text-n-8 break-keep`}>{printFailed ? C['MFA-RC-ERR-PRINT'] : C['MFA-RC-PRINT-ALT']}</p>}
+      {(canPrint === false || printFailed) && <p className={`${body} text-ink-body break-keep`}>{printFailed ? C['MFA-RC-ERR-PRINT'] : C['MFA-RC-PRINT-ALT']}</p>}
 
-      <div className={`${body} leading-[1.7] text-n-8 break-keep`}>
-        <p className="font-semibold text-n-9">{C['MFA-RC-KEEP-TITLE']}</p>
+      <div className={`${body} text-ink-body break-keep`}>
+        <p className="font-semibold text-ink">{C['MFA-RC-KEEP-TITLE']}</p>
         <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
           <li>{C['MFA-RC-KEEP-1']}</li>
           <li>{C['MFA-RC-KEEP-2']}</li>
@@ -136,7 +136,7 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
         {Object.entries(hidden).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
-        <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-md border-2 border-n-5 p-4 has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo">
+        <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-control border-2 border-line-strong p-4 has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700">
           <input
             ref={checkRef}
             id="rc-kept"
@@ -149,9 +149,9 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
               if (e.target.checked) setTriedEarly(false);
             }}
             aria-describedby={triedEarly ? 'rc-kept-error' : undefined}
-            className="mt-0.5 size-6 shrink-0 accent-indigo"
+            className="mt-0.5 size-6 shrink-0 accent-brand-700"
           />
-          <span className={`${body} text-n-9 break-keep`}>{C['MFA-RC-CHECK']}</span>
+          <span className={`${body} text-ink break-keep`}>{C['MFA-RC-CHECK']}</span>
         </label>
         {triedEarly && (
           <FieldError id="rc-kept-error" size={size}>
@@ -159,7 +159,7 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
           </FieldError>
         )}
         {!kept && !triedEarly && (
-          <p id="rc-kept-hint" className="text-sm text-n-6">
+          <p id="rc-kept-hint" className="text-small text-ink-muted">
             {C['MFA-RC-NEXT-DISABLED']}
           </p>
         )}
@@ -181,7 +181,7 @@ export default function RecoveryCodeList({ codes, issuedOn, name, size, hidden, 
 // 인쇄 전용 안내지(카피 8장). 화면에서는 숨기고, 인쇄할 때는 이 블록만 보인다(globals.css의 .mfa-print-sheet 규칙).
 function PrintSheet({ codes, issuedOn, name }: { codes: string[]; issuedOn: string; name: string | null }) {
   return (
-    <div className="mfa-print-sheet hidden text-[14pt] leading-[1.7] text-black print:block" aria-hidden="true">
+    <div className="mfa-print-sheet hidden text-[14pt] text-black print:block" aria-hidden="true">
       <p className="text-[18pt] font-bold">{C['MFA-PRINT-TITLE']}</p>
       <p>{fill(C['MFA-PRINT-DATE'], { date: issuedOn })}</p>
       {name && <p>{fill(C['MFA-PRINT-WHO'], { 이름: name })}</p>}

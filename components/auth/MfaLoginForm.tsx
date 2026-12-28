@@ -6,9 +6,8 @@ import { restartLogin, verifyOtp, verifyRecoveryCode } from '@/app/actions/auth'
 import MfaStatusScreen from '@/components/auth/MfaStatusScreen';
 import OtpCodeField, { FieldError } from '@/components/auth/OtpCodeField';
 import { FOCUS_RING, INPUT_LG } from '@/components/auth/PasswordField';
-import { NOTICE, PAGE_TITLE_CLASS } from '@/components/auth/styles';
+import { LINK_CLASS, NOTICE, PAGE_TITLE_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/auth/styles';
 import { AlertIcon, ClockIcon, RefreshIcon } from '@/components/error/icons';
-import { LINK_CLASS, PRIMARY_BTN, SECONDARY_BTN } from '@/components/error/styles';
 import { MFA_COPY as C, fill } from '@/lib/mfa-copy';
 import { isOtp, normalizeOtp } from '@/lib/mfa-format';
 import type { MfaLoginState } from '@/lib/mfa-setup-types';
@@ -23,14 +22,14 @@ export function withCount(template: string, n: number | undefined): string {
   return n === undefined ? template.replace(COUNT_SUFFIX, '') : fill(template, { n });
 }
 
-const INPUT_RC = `${INPUT_LG.replace(' pr-[76px]', '')} font-mono text-xl uppercase tracking-wider`;
+const INPUT_RC = `${INPUT_LG} font-mono text-xl uppercase tracking-wider`;
 
 export function MfaLoginScreen({ state, focus }: { state: Extract<NonNullable<MfaLoginState>, { kind: 'screen' }>; focus: boolean }) {
   if (state.screen === 'locked') {
     return (
       <MfaStatusScreen
         focus={focus}
-        icon={<AlertIcon className="size-7 text-danger-strong" />}
+        icon={<AlertIcon className="size-7 text-negative-strong" />}
         title={state.lockScope === 'daily' ? C['MFA-LOGIN-ERR-LOCKED-DAILY'] : fill(C['MFA-LOGIN-ERR-LOCKED'], { m: state.minutes })}
         actions={
           <>
@@ -49,10 +48,10 @@ export function MfaLoginScreen({ state, focus }: { state: Extract<NonNullable<Mf
   }
   const [title, body, btn, icon] =
     state.screen === 'exhausted'
-      ? [C['MFA-LOGIN-ERR-EXHAUSTED-TITLE'], C['MFA-LOGIN-ERR-EXHAUSTED'], C['MFA-LOGIN-ERR-LOCKED-BTN1'], <AlertIcon key="i" className="size-7 text-danger-strong" />]
+      ? [C['MFA-LOGIN-ERR-EXHAUSTED-TITLE'], C['MFA-LOGIN-ERR-EXHAUSTED'], C['MFA-LOGIN-ERR-LOCKED-BTN1'], <AlertIcon key="i" className="size-7 text-negative-strong" />]
       : state.screen === 'demoted'
-        ? [C['MFA-LOGIN-ERR-DEMOTED-TITLE'], C['MFA-LOGIN-ERR-DEMOTED'], C['MFA-LOGIN-ERR-EXPIRED-BTN'], <AlertIcon key="i" className="size-7 text-warning-strong" />]
-        : [C['MFA-LOGIN-ERR-EXPIRED-TITLE'], C['MFA-LOGIN-ERR-EXPIRED'], C['MFA-LOGIN-ERR-EXPIRED-BTN'], <ClockIcon key="i" className="size-7 text-n-7" />];
+        ? [C['MFA-LOGIN-ERR-DEMOTED-TITLE'], C['MFA-LOGIN-ERR-DEMOTED'], C['MFA-LOGIN-ERR-EXPIRED-BTN'], <AlertIcon key="i" className="size-7 text-caution-strong" />]
+        : [C['MFA-LOGIN-ERR-EXPIRED-TITLE'], C['MFA-LOGIN-ERR-EXPIRED'], C['MFA-LOGIN-ERR-EXPIRED-BTN'], <ClockIcon key="i" className="size-7 text-ink-body" />];
   return (
     <MfaStatusScreen
       focus={focus}
@@ -72,7 +71,7 @@ export function MfaLoginScreen({ state, focus }: { state: Extract<NonNullable<Mf
 export function NoticeAlert({ children }: { children: React.ReactNode }) {
   return (
     <div role="alert" className={NOTICE}>
-      <AlertIcon className="mt-0.5 size-6 shrink-0 text-danger-strong" />
+      <AlertIcon className="mt-0.5 size-6 shrink-0 text-negative-strong" />
       <p>{children}</p>
     </div>
   );
@@ -90,7 +89,7 @@ export function RestartLoginButton({ label }: { label: string }) {
 
 export function SubmitButton({ pending, label, busy, className = PRIMARY_BTN }: { pending: boolean; label: string; busy: string; className?: string }) {
   return (
-    <button type="submit" disabled={pending} aria-busy={pending || undefined} className={`${className} disabled:opacity-60`}>
+    <button type="submit" disabled={pending} aria-busy={pending || undefined} className={`${className}`}>
       {pending && <RefreshIcon className="size-5 animate-spin motion-reduce:animate-none" />}
       {pending ? busy : label}
     </button>
@@ -143,7 +142,7 @@ export default function MfaLoginForm({ mode, redirectTo, initial }: { mode: 'otp
       <h1 id={otp ? 'otp-title' : 'rec-title'} tabIndex={-1} className={PAGE_TITLE_CLASS}>
         {otp ? C['MFA-LOGIN-TITLE'] : C['MFA-REC-TITLE']}
       </h1>
-      <p id={descId} className="mt-3 text-base leading-[1.7] text-n-7 break-keep">
+      <p id={descId} className="mt-3 text-body text-ink-body break-keep">
         {otp ? `${C['MFA-LOGIN-DESC']} ${C['MFA-LOGIN-TIME']}` : C['MFA-REC-DESC']}
       </p>
 
@@ -174,10 +173,10 @@ export default function MfaLoginForm({ mode, redirectTo, initial }: { mode: 'otp
           />
         ) : (
           <div className="flex flex-col gap-2">
-            <label htmlFor="recovery-code" className="text-base font-semibold text-n-9">
+            <label htmlFor="recovery-code" className="text-body font-semibold text-ink">
               {C['MFA-REC-LABEL']}
             </label>
-            <p id="recovery-hint" className="text-base leading-[1.6] text-n-7 break-keep">
+            <p id="recovery-hint" className="text-body text-ink-body break-keep">
               {C['MFA-REC-HELP']}
             </p>
             <input
@@ -225,19 +224,19 @@ export default function MfaLoginForm({ mode, redirectTo, initial }: { mode: 'otp
 
       {otp ? (
         <details open={tipsOpen || undefined} className="mt-4">
-          <summary className={`flex min-h-12 cursor-pointer items-center text-base text-indigo underline underline-offset-4 ${FOCUS_RING}`}>
+          <summary className={`flex min-h-12 cursor-pointer items-center text-body text-brand-700 underline underline-offset-4 ${FOCUS_RING}`}>
             {C['MFA-LOGIN-TIPS-TITLE']}
           </summary>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-base leading-[1.7] text-n-7 break-keep">
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-body text-ink-body break-keep">
             <li>{C['MFA-LOGIN-TIPS-1']}</li>
             <li>{C['MFA-LOGIN-TIPS-2']}</li>
             <li>{C['MFA-LOGIN-TIPS-3']}</li>
           </ul>
         </details>
       ) : (
-        <div className="mt-6 border-t border-n-3 pt-6">
-          <p className="text-base font-semibold text-n-9">{C['MFA-REC-NONE-TITLE']}</p>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-base leading-[1.7] text-n-7 break-keep">
+        <div className="mt-6 border-t border-line pt-6">
+          <p className="text-body font-semibold text-ink">{C['MFA-REC-NONE-TITLE']}</p>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-body text-ink-body break-keep">
             <li>{C['MFA-REC-NONE-1']}</li>
             <li>{C['MFA-REC-NONE-2']}</li>
             <li>{C['MFA-REC-NONE-3']}</li>

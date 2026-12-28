@@ -9,7 +9,7 @@ import { uploadMemberPhoto } from '@/lib/db/storage';
 
 const PHOTO_ERROR = { 'too-large': 'photo-too-large', invalid: 'photo-invalid', failed: 'photo-failed' } as const;
 
-// 신청 확인 화면(/courses/[slug]/apply)에서 "신청 확정" 클릭 시 호출된다.
+// 신청 확인 화면(/courses/[slug]/apply)에서 "신청 확정하기" 클릭 시 호출된다.
 // 반려/만료(입금기한초과) 건은 기존 행을 pending으로 되돌려 재신청(Q2)한다.
 export async function applyToCourse(courseId: string, slug: string, formData: FormData) {
   const supabase = await createClient();
@@ -25,7 +25,7 @@ export async function applyToCourse(courseId: string, slug: string, formData: Fo
   const { data: profile } = await supabase.from('profiles').select('status, address, photo_path').eq('id', user.id).maybeSingle();
   if (profile?.status !== 'active') redirect('/sign-in');
 
-  if (formData.get('agree') !== 'on') {
+  if (formData.get('agreeTerms') !== 'on' || formData.get('agreePrivacy') !== 'on') {
     redirect(`/courses/${slug}/apply?error=agree-required`);
   }
 
@@ -88,6 +88,7 @@ export async function applyToCourse(courseId: string, slug: string, formData: Fo
   const outcome = await applyEnrollment(courseId);
   if (outcome === 'unauthenticated' || outcome === 'inactive') redirect('/sign-in');
   if (outcome === 'conflict' || outcome === 'failed') redirect(`/courses/${slug}/apply?error=conflict`);
-  // ok · already_active · closed · full · course_not_found 모두 강좌 페이지가 현재 상태를 보여 준다
+  if (outcome === 'ok') redirect(`/courses/${slug}/apply/done`);
+  // already_active · closed · full · course_not_found 모두 강좌 페이지가 현재 상태를 보여 준다
   redirect(`/courses/${slug}`);
 }

@@ -55,12 +55,12 @@ test('ready의 "기억나지 않아요": [비밀번호 새로 정하기](윤곽�
   const h = await html(TOKEN);
   const details = h.slice(h.indexOf('<details'), h.indexOf('</details>'));
   expect(details).toContain('이메일로 비밀번호를 새로 정할 수 있어요. 새로 정하면 가입도 함께 끝나요.');
-  expect(details).toMatch(/<a class="[^"]*border-indigo bg-n-0[^"]*" href="\/forgot-password">비밀번호 새로 정하기<\/a>/);
+  expect(details).toMatch(/<a class="[^"]*border-brand-200 bg-white[^"]*" href="\/forgot-password">비밀번호 새로 정하기<\/a>/);
   expect(details).toMatch(/다른 방법: <a class="inline-flex min-h-11[^"]*" href="\/sign-up\?email=a%40b.kr">처음부터 다시 가입하기<\/a>/);
   expect(details.indexOf('href="/forgot-password"')).toBeLessThan(details.indexOf('href="/sign-up'));
   expect(details).toContain('전화로 문의하기');
   expect(details).toContain(`운영시간 ${siteConfig.supportHours}`);
-  expect(h.split('bg-indigo').length - 1).toBe(1);
+  expect(h.split('bg-brand-700 text-white').length - 1).toBe(1);
 });
 
 test('GET은 읽기 전용: checkSignupLink만 부르고 확정(completeSignup)은 부르지 않는다', async () => {
@@ -94,9 +94,9 @@ test('locked: [비밀번호 새로 정하기]가 유일한 채운 버튼, 다시
   checkSignupLink.mockResolvedValue({ ok: true, link: { state: 'locked' } });
   const h = await html(TOKEN);
   expect(h).toContain('이메일로 비밀번호를 새로 정할 수 있어요. 새로 정하면 가입도 함께 끝나요.');
-  expect(h).toMatch(/<a class="[^"]*bg-indigo text-white[^"]*" href="\/forgot-password">비밀번호 새로 정하기<\/a>/);
-  expect(h).toMatch(/<a class="[^"]*border-indigo bg-n-0[^"]*" href="\/sign-up">처음부터 다시 가입하기<\/a>/);
-  expect(h.split('bg-indigo text-white').length - 1).toBe(1);
+  expect(h).toMatch(/<a class="[^"]*bg-brand-700 text-white[^"]*" href="\/forgot-password">비밀번호 새로 정하기<\/a>/);
+  expect(h).toMatch(/<a class="[^"]*border-brand-200 bg-white[^"]*" href="\/sign-up">처음부터 다시 가입하기<\/a>/);
+  expect(h.split('bg-brand-700 text-white').length - 1).toBe(1);
   expect(h.indexOf('href="/forgot-password"')).toBeLessThan(h.indexOf('href="/sign-up"'));
   expect(h).toContain('어려우면 전화로 문의해 주세요.');
   expect(h).not.toContain('처음부터 다시 가입하면 새 인증 메일을 보내 드려요.');

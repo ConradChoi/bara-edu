@@ -139,7 +139,7 @@ test('보냄 화면: 제목(포커스 대상)·조건 본문·안 올 때·다�
   expect(h).toContain('href="/sign-in"');
   expect(telLinks(h)).toBe(1);
   // 이 화면에는 채운 버튼이 없다(P-1.3). JS 없이 그린 첫 화면은 카운트가 없어 버튼이 활성이다(서버 한도가 막는다).
-  expect(h).not.toContain('bg-indigo text-white');
+  expect(h).not.toContain('bg-brand-700 text-white');
   expect(h).not.toContain('aria-disabled="true"');
   expect(h).not.toContain('id="forgot-email"');
 });

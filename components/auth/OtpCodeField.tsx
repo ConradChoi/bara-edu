@@ -8,19 +8,19 @@ import { AlertIcon } from '@/components/error/icons';
 // 붙여넣은 "123 456"·"123-456"은 숫자만 남겨 6자로 자른다. 형식 검사는 폼(onSubmit)과 서버가 한다.
 // 입력값을 지울 때(틀림·재사용)는 부모가 key를 바꿔 새로 그린다.
 const SIZE = {
-  lg: `${INPUT_LG.replace(' pr-[76px]', '')} font-mono text-2xl tabular-nums tracking-[0.3em]`,
+  lg: `${INPUT_LG} font-mono text-2xl! tabular-nums tracking-[0.3em]`,
   admin:
-    'h-12 w-full max-w-[220px] rounded-md border border-n-5 bg-n-0 px-4 font-mono text-xl tabular-nums tracking-[0.3em] text-n-9 outline-none ' +
-    'focus:border-indigo focus:ring-2 focus:ring-indigo aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger',
+    'h-12 w-full max-w-[220px] rounded-control border border-line-strong bg-white px-4 font-mono text-xl tabular-nums tracking-[0.3em] text-ink outline-none ' +
+    'focus:border-brand-700 focus:ring-2 focus:ring-brand-700 aria-[invalid=true]:border-negative aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-negative',
 } as const;
 
-export const OTP_LABEL_CLASS = { lg: 'text-base font-semibold text-n-9', admin: 'text-[14px] font-semibold text-n-9' } as const;
-export const OTP_HINT_CLASS = { lg: 'text-base leading-[1.6] text-n-7 break-keep', admin: 'text-[13px] leading-[1.6] text-n-6 break-keep' } as const;
+export const OTP_LABEL_CLASS = { lg: 'text-body font-semibold text-ink', admin: 'text-[14px] font-semibold text-ink' } as const;
+export const OTP_HINT_CLASS = { lg: 'text-body text-ink-body break-keep', admin: 'text-[13px] text-ink-muted break-keep' } as const;
 
 export function FieldError({ id, size, children }: { id: string; size: 'lg' | 'admin'; children: React.ReactNode }) {
   return (
-    <p id={id} role="alert" className={`flex items-start gap-2 ${size === 'lg' ? 'text-base' : 'text-[14px]'} leading-[1.6] text-n-9 break-keep`}>
-      <AlertIcon className={`mt-0.5 shrink-0 text-danger-strong ${size === 'lg' ? 'size-5' : 'size-4'}`} />
+    <p id={id} role="alert" className={`flex items-start gap-2 ${size === 'lg' ? 'text-body' : 'text-[14px]'} text-ink break-keep`}>
+      <AlertIcon className={`mt-0.5 shrink-0 text-negative-strong ${size === 'lg' ? 'size-5' : 'size-4'}`} />
       <span>{children}</span>
     </p>
   );

@@ -1,13 +1,22 @@
-// 큰 글씨 계열 인증 화면(가입 마무리·비밀번호 찾기·재설정)이 함께 쓰는 클래스(디자인 스펙 V-0, 비밀번호 찾기 P-6).
-// 새 토큰 없이 globals.css @theme 값만 쓴다.
+import { buttonClass, FOCUS } from '@/components/ui/Button';
 
-// notice-danger: 오류 알림 상자. 글자는 n-9, danger는 왼쪽 선과 아이콘에만 쓴다(본문색 대비 미달).
-export const NOTICE = 'flex gap-3 rounded-md border-l-4 border-danger bg-n-1 px-4 py-3 text-base leading-[1.6] text-n-9 break-keep';
-// notice-info: 안내 상자(아이콘 없음).
-export const NOTICE_INFO = 'rounded-md bg-n-1 px-4 py-3 text-base leading-[1.6] text-n-8 break-keep';
+// 로그인·가입·비밀번호·2단계 인증 화면이 함께 쓰는 클래스. 새 디자인 기준(renewal-1-foundation.md)만 쓴다.
+// 오류 화면과 관리자 화면은 components/error/styles.ts를 쓴다.
+const BTN = 'gap-2 aria-disabled:cursor-wait aria-disabled:opacity-80';
+export const PRIMARY_BTN = `${buttonClass({ full: true })} ${BTN}`;
+export const SECONDARY_BTN = `${buttonClass({ variant: 'secondary', full: true })} ${BTN}`;
+export const ACTIONS_CLASS = 'mt-8 flex w-full flex-col gap-3';
 
-// 상태 화면(원형 아이콘 + 제목 + 설명) 제목·설명.
-export const STATUS_TITLE_CLASS = 'scroll-mt-20 mt-5 text-2xl font-bold leading-[1.35] text-n-9 break-keep outline-none md:text-[28px]';
-export const STATUS_DESC_CLASS = 'mt-3 text-lg leading-[1.7] text-n-7 break-keep';
-// 입력 화면 제목(원형 아이콘 없음).
-export const PAGE_TITLE_CLASS = 'scroll-mt-20 text-2xl font-bold leading-[1.35] text-n-9 break-keep outline-none md:text-[28px]';
+// 단독 링크(누르는 곳 44px 이상)와 문장 안 링크.
+export const LINK_CLASS = `inline-flex min-h-11 items-center rounded-tag text-body-strong text-brand-700 underline-offset-4 hover:underline ${FOCUS}`;
+export const LINK_INLINE_CLASS = `rounded-tag text-brand-700 underline underline-offset-4 ${FOCUS}`;
+
+// 오류 알림 상자, 안내 상자(아이콘 없음).
+export const NOTICE = 'flex gap-3 rounded-control bg-negative-soft px-4 py-3 text-body text-ink break-keep';
+export const NOTICE_INFO = 'rounded-control bg-surface-subtle px-4 py-3 text-body text-ink-body break-keep';
+
+// 화면 제목. 상태 화면은 위에 원형 아이콘이 있다.
+export const PAGE_TITLE_CLASS = 'scroll-mt-20 text-title-m1 text-ink break-keep outline-none lg:text-title-1';
+export const STATUS_TITLE_CLASS = `mt-5 ${PAGE_TITLE_CLASS}`;
+export const PAGE_DESC_CLASS = 'mt-1.5 text-body text-ink-body break-keep';
+export const STATUS_DESC_CLASS = 'mt-3 text-body-lg text-ink-body break-keep';

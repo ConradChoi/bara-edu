@@ -9,7 +9,7 @@ export const SECONDARY_BTN = `${BASE} border-2 border-indigo bg-n-0 text-indigo 
 // 관리자 화면은 PC 전용이라 풀 와이드 없이 한 줄 flex-wrap, 높이 48px.
 const ADMIN_BASE =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-pill px-6 text-[15px] font-bold transition-colors ' +
-  'focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-indigo aria-disabled:cursor-wait aria-disabled:opacity-80';
+  'focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-indigo aria-disabled:cursor-wait aria-disabled:opacity-80 disabled:opacity-60';
 export const ADMIN_PRIMARY_BTN = `${ADMIN_BASE} bg-indigo text-white hover:bg-arc-1`;
 export const ADMIN_SECONDARY_BTN = `${ADMIN_BASE} border-2 border-indigo bg-n-0 text-indigo hover:bg-n-1`;
 export const ADMIN_TEXT_LINK =
