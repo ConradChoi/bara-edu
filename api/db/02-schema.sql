@@ -2504,4 +2504,31 @@ alter table courses add constraint courses_qualification_check check (
   and (qualification_issue_fee is null or qualification_issue_fee >= 0)
 );
 
+-- 홈 배너(2026-12-28). 공개한 배너만 누구나 읽고, 쓰기는 관리자만 한다. 사진은 최대 5장이라 DB에 둔다.
+-- 근거: docs/02-design/features/bara-edu-lms.renewal-6-search-banner.md
+create table if not exists home_banners (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 1 and 60),
+  body text check (char_length(body) <= 120),
+  link_label text not null check (char_length(link_label) between 1 and 20),
+  link_url text not null check (char_length(link_url) <= 300 and link_url ~ '^/($|[^/\\\s][^\\\s]*$)'),
+  image_type text check (image_type in ('image/jpeg', 'image/png', 'image/webp')),
+  image_data text check (char_length(image_data) <= 820000),
+  is_active boolean not null default false,
+  "order" integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint home_banners_image_check check ((image_type is null) = (image_data is null))
+);
+alter table home_banners enable row level security;
+drop policy if exists "home_banners_select" on home_banners;
+create policy "home_banners_select" on home_banners for select using (is_active or is_admin());
+drop policy if exists "home_banners_admin_insert" on home_banners;
+create policy "home_banners_admin_insert" on home_banners for insert with check (is_admin());
+drop policy if exists "home_banners_admin_update" on home_banners;
+create policy "home_banners_admin_update" on home_banners for update using (is_admin()) with check (is_admin());
+drop policy if exists "home_banners_admin_delete" on home_banners;
+create policy "home_banners_admin_delete" on home_banners for delete using (is_admin());
+grant select, insert, update, delete on home_banners to bara_edu_anon, bara_edu_authenticated;
+
 reset role;

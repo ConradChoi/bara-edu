@@ -19,6 +19,8 @@ export const FORGOT_PAGE_HEADERS = [
 export const MFA_PAGE_PATHS = ["/sign-in/otp", "/sign-in/recovery", "/sign-in/otp-setup", "/admin/security", "/admin/members/:id"];
 
 const nextConfig: NextConfig = {
+  // next/image를 쓰지 않는다. 켜 두면 /_next/image로 배너 사진을 크기별로 계속 불러 서버에 부하를 줄 수 있다.
+  images: { unoptimized: true },
   async headers() {
     return [
       { source: "/auth/confirm", headers: CONFIRM_PAGE_HEADERS },

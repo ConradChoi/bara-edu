@@ -1,32 +1,37 @@
 import Link from 'next/link';
+import BannerSlide from '@/components/home/BannerSlide';
+import BannerSlider from '@/components/home/BannerSlider';
 import DiagnosisCard from '@/components/home/DiagnosisCard';
 import { ButtonLink, FOCUS } from '@/components/ui/Button';
-import { LogoMark } from '@/components/ui/Logo';
+import type { BannerContent, HomeBanner } from '@/lib/banners';
 
 const SUB_LINK = `inline-flex min-h-11 items-center rounded-tag text-small text-ink-body hover:text-brand-700 hover:underline ${FOCUS}`;
 
-// 배너의 그림은 실제 사진이 준비되기 전까지 로고 도형이다(renewal-3-home-guide.md).
-export default function HomeHero({ isLoggedIn }: { isLoggedIn: boolean }) {
+// 관리자가 공개한 배너가 없으면 기본 배너를 보여 준다(renewal-6-search-banner.md).
+const DEFAULT_BANNER: BannerContent = {
+  title: '배우고 익혀서\n새로운 나를 만들어요',
+  body: '자격증부터 IT·디지털, 취미·교양까지\n필요한 배움을 시작하세요.',
+  linkLabel: '강좌 둘러보기',
+  linkUrl: '/courses',
+  imageUrl: null,
+};
+
+export default function HomeHero({ isLoggedIn, banners }: { isLoggedIn: boolean; banners: HomeBanner[] }) {
   return (
     <section className="mx-auto max-w-[1248px] lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-5 lg:px-6 lg:pt-7">
-      <div className="relative flex items-center overflow-hidden bg-surface-banner px-5 py-10 lg:min-h-[420px] lg:rounded-panel lg:px-12 lg:py-14">
-        <LogoMark className="absolute overflow-visible text-brand-700 -bottom-12 -right-12 h-[190px] w-[190px] opacity-15 md:h-[300px] md:w-[300px] lg:-bottom-10 lg:-right-8 lg:h-[400px] lg:w-[400px]" />
-        <div className="relative flex flex-col items-start gap-3.5">
-          <h1 className="text-[29px] font-extrabold leading-[1.32] tracking-[-0.03em] text-ink lg:text-[38px]">
-            배우고 익혀서
-            <br />
-            새로운 나를 만들어요
-          </h1>
-          <p className="break-keep text-body text-ink-body lg:text-[18px]">
-            자격증부터 IT·디지털, 취미·교양까지
-            <br />
-            필요한 배움을 시작하세요.
-          </p>
-          <div className="pt-2 lg:pt-3">
-            <ButtonLink href="/courses">강좌 둘러보기</ButtonLink>
-          </div>
+      {banners.length === 0 ? (
+        <BannerSlide banner={DEFAULT_BANNER} heading="h1" />
+      ) : (
+        <div className="min-w-0">
+          {/* 배너 제목은 자주 바뀌므로 화면 제목은 기관 이름으로 둔다. */}
+          <h1 className="sr-only">바라 평생교육원</h1>
+          <BannerSlider>
+            {banners.map((b, i) => (
+              <BannerSlide key={b.id} banner={b} heading="h2" priority={i === 0} spaceForControls={banners.length > 1} />
+            ))}
+          </BannerSlider>
         </div>
-      </div>
+      )}
 
       <div className="hidden flex-col gap-4 lg:flex">
         <div className="flex flex-1 flex-col justify-between gap-3.5 rounded-panel border border-line bg-white p-6 pb-3">

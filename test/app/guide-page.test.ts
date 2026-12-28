@@ -45,10 +45,10 @@ test('홈의 질문은 이용 안내에도 모두 있다', () => {
 });
 
 test('첫 화면: 로그인 여부에 따라 안내가 바뀐다', () => {
-  const visitor = renderToStaticMarkup(HomeHero({ isLoggedIn: false }));
+  const visitor = renderToStaticMarkup(HomeHero({ isLoggedIn: false, banners: [] }));
   expect(visitor).toContain('href="/sign-in"');
   expect(visitor).toContain('href="/sign-up"');
-  const member = renderToStaticMarkup(HomeHero({ isLoggedIn: true }));
+  const member = renderToStaticMarkup(HomeHero({ isLoggedIn: true, banners: [] }));
   expect(member).toContain('href="/my"');
   expect(member).not.toContain('href="/sign-in"');
 });

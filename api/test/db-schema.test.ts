@@ -25,7 +25,7 @@ test('포팅본에 storage·cron·supabase 역할 이름이 없다', () => {
   expect(code).not.toMatch(/\b(from|to)\s+(public,\s*)?(anon|authenticated|service_role)\b/);
 });
 
-test('정책 수 = 원본 정책 수 - storage 정책 4개 - 의도적으로 없앤 정책', async () => {
+test('정책 수 = 원본 정책 수 - storage 정책 4개 - 의도적으로 없앤 정책 + 새 표 정책', async () => {
   // categories_public_select / legal_documents_public_select are created twice (drop + recreate), so count distinct table+name.
   const defs = [...original.matchAll(/^\s*create policy ("[^"]+") on (\S+)/gim)].map((m) => `${m[2]} ${m[1]}`);
   const storageCount = defs.filter((d) => d.startsWith('storage.objects ')).length;
@@ -34,7 +34,9 @@ test('정책 수 = 원본 정책 수 - storage 정책 4개 - 의도적으로 없
   const { rows } = await adminPool.query("select count(*)::int n from pg_policies where schemaname='public'");
   // 원본(supabase/schema.sql)에는 있지만 이 스키마에서 의도적으로 없앤 정책: 리드 update(2026-11-26, 변경은 접속 기록과 함께 API op로만), 진단 결과·응답 관리자 select 2개(2026-11-26, privacy R-1: 가림 있는 API op로만 읽음), 리드 관리자 select(2026-11-27, QA minor 2: admin.listDiagnosisLeads로만 읽음)
   const removedOnPurpose = 4;
-  expect(rows[0].n).toBe(originalCount - storageCount - removedOnPurpose);
+  // 원본에 없던 표: home_banners 4개(2026-12-28)
+  const addedLater = 4;
+  expect(rows[0].n).toBe(originalCount - storageCount - removedOnPurpose + addedLater);
 });
 
 test('public 테이블의 소유자는 모두 bara_edu_service', async () => {

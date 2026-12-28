@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/db/server';
+import { isUuid } from '@/lib/utils';
 import type { DiagnosisTier } from '@/data/diagnosis/config';
 
 // 도형심리 역량진단(/selfcheck) 학습자·비회원 공용 조회. 전부 SECURITY DEFINER RPC를
@@ -20,6 +21,7 @@ export type DiagnosisSummary = {
 
 // 결과를 찾지 못하면 null — 페이지가 "결과를 찾을 수 없어요" 화면으로 분기한다.
 export async function getDiagnosisSummary(token: string): Promise<DiagnosisSummary | null> {
+  if (!isUuid(token)) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('get_diagnosis_summary', { p_token: token }).maybeSingle();
   if (error) {

@@ -16,3 +16,6 @@ export function slugify(text: string): string {
     .replace(/-+/g, '-')
     .trim();
 }
+
+// 주소로 받은 id를 DB에 넘기기 전에 확인한다(형식이 틀리면 DB가 오류를 내 500 화면이 된다).
+export const isUuid = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);

@@ -9,7 +9,7 @@ const q = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/supabase/queries', () => q);
 
-import CoursesPage from '@/app/(public)/courses/page';
+import CoursesPage, { generateMetadata } from '@/app/(public)/courses/page';
 
 const cat = (id: string, parentId: string | null) => ({ id, name: `분야-${id}`, parentId, depth: parentId ? 2 : 1, order: 0, isActive: true, isCertification: false });
 const course = (id: string, recruitStatus: string) => ({
@@ -63,4 +63,24 @@ test('하위 분야 강좌의 그림 자리에는 최상위 분야 이름을 쓴
   const html = await render({});
   expect(html).toMatch(/line-clamp-2[^>]*>분야-a</);
   expect(html).toContain('>분야-a1</span>');
+});
+
+test('검색: 맞는 강좌만 보이고, 분야·모집 상태 단추가 검색어를 이어 간다', async () => {
+  const html = await render({ q: ' 강좌-y ' });
+  expect(html).toContain('「강좌-y」 검색 결과');
+  expect(html).toContain('강좌 1개');
+  expect(html).toContain(`href="/courses?q=${encodeURIComponent('강좌-y')}&amp;category=a"`);
+});
+
+test('검색 결과가 없으면 전체 강좌로 가는 길을 준다', async () => {
+  const html = await render({ q: '<b>없는말</b>' });
+  expect(html).toContain('찾는 강좌가 없어요');
+  expect(html).toContain('href="/courses"');
+  expect(html).not.toContain('<b>없는말');
+});
+
+test('검색 결과 화면은 검색 엔진에 올리지 않는다', async () => {
+  const meta = (s: Record<string, string>) => generateMetadata({ searchParams: Promise.resolve(s) });
+  expect((await meta({ q: '도형' })).robots).toEqual({ index: false });
+  expect((await meta({})).robots).toBeUndefined();
 });

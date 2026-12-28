@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { logout } from '@/app/actions/auth';
+import SearchForm from '@/components/courses/SearchForm';
 import LogoutForm from '@/components/layout/LogoutForm';
 import { FOCUS } from '@/components/ui/Button';
 import Logo from '@/components/ui/Logo';
@@ -80,10 +81,13 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
       </div>
 
       <div className="mx-auto flex h-[60px] max-w-[1248px] items-center justify-between px-5 lg:h-[92px] lg:px-6">
-        <Link href="/" className={`inline-flex min-h-11 items-center rounded-tag ${FOCUS}`}>
+        <Link href="/" className={`inline-flex min-h-11 shrink-0 items-center rounded-tag ${FOCUS}`}>
           <Logo />
         </Link>
-        <div className="-mr-2 flex items-center lg:mr-0">
+        <div className="hidden w-full max-w-[480px] lg:mx-6 lg:block">
+          <SearchForm placeholder="배우고 싶은 강좌를 검색해 보세요" />
+        </div>
+        <div className="-mr-2 flex shrink-0 items-center lg:mr-0">
           <Link
             href="/my"
             aria-label="내 강의실"

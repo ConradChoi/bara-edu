@@ -2,26 +2,35 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import CourseCard from '@/components/courses/CourseCard';
 import FilterChip from '@/components/courses/FilterChip';
+import SearchForm from '@/components/courses/SearchForm';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import { ButtonLink, FOCUS } from '@/components/ui/Button';
 import MenuButton from '@/components/ui/MenuButton';
 import { findTopCategory } from '@/lib/categories';
+import { cleanKeyword, filterCourses } from '@/lib/course-search';
 import { getRecruitState, RECRUIT_FILTERS, type RecruitState } from '@/lib/recruit';
 import { getActiveCategoryTree, getApprovedSeatsTaken, getLessonCounts, getPublicCourses } from '@/lib/supabase/queries';
 
-export const metadata: Metadata = { title: '전체 강좌 | 바라 평생교육원' };
+type Search = { q?: string | string[]; category?: string | string[]; recruit?: string | string[] };
+type Props = { searchParams: Promise<Search> };
 
-type Search = { category?: string | string[]; recruit?: string | string[] };
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const keyword = cleanKeyword((await searchParams).q);
+  if (!keyword) return { title: '전체 강좌 | 바라 평생교육원' };
+  return { title: `「${keyword}」 검색 결과 | 바라 평생교육원`, robots: { index: false } };
+}
 
-const listHref = (category?: string, recruit?: string) => {
+const listHref = (keyword: string, category?: string, recruit?: string) => {
   const q = new URLSearchParams();
+  if (keyword) q.set('q', keyword);
   if (category) q.set('category', category);
   if (recruit) q.set('recruit', recruit);
   return q.size ? `/courses?${q}` : '/courses';
 };
 
-export default async function CoursesPage({ searchParams }: { searchParams: Promise<Search> }) {
+export default async function CoursesPage({ searchParams }: Props) {
   const search = await searchParams;
+  const keyword = cleanKeyword(search.q);
   const filter = RECRUIT_FILTERS.find((f) => f.key === search.recruit);
 
   // 없는 분야(잘못된 주소, 꺼 둔 분야)는 전체로 본다.
@@ -30,7 +39,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   // 하위 분야로 들어와도 위쪽 분야 단추가 선택돼 보이게 한다.
   const top = findTopCategory(categories, category);
 
-  const courses = await getPublicCourses(category);
+  const courses = filterCourses(await getPublicCourses(category), categories, keyword);
   const ids = courses.map((c) => c.id);
   const [seatsTaken, lessonCounts] = await Promise.all([getApprovedSeatsTaken(ids), getLessonCounts(ids)]);
 
@@ -43,15 +52,18 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto flex max-w-[1248px] flex-col gap-5 px-5 pb-12 pt-6 lg:gap-7 lg:px-6 lg:pb-24 lg:pt-10">
-      <Breadcrumb items={[{ label: '홈', href: '/' }, { label: '전체 강좌' }]} />
-      <h1 className="text-title-m1 text-ink lg:text-title-1">전체 강좌</h1>
+      <Breadcrumb items={[{ label: '홈', href: '/' }, ...(keyword ? [{ label: '전체 강좌', href: '/courses' }, { label: '검색 결과' }] : [{ label: '전체 강좌' }])]} />
+      <h1 className="break-words text-title-m1 text-ink lg:text-title-1">{keyword ? `「${keyword}」 검색 결과` : '전체 강좌'}</h1>
+      <div className="lg:hidden">
+        <SearchForm placeholder="강좌를 검색해 보세요" />
+      </div>
 
       <nav aria-label="강좌 분야" className="flex flex-wrap gap-2">
-        <FilterChip label="전체" href={listHref(undefined, filter?.key)} active={!category} />
+        <FilterChip label="전체" href={listHref(keyword, undefined, filter?.key)} active={!category} />
         {categories
           .filter((c) => c.depth === 1)
           .map((c) => (
-            <FilterChip key={c.id} label={c.name} href={listHref(c.id, filter?.key)} active={top?.id === c.id} />
+            <FilterChip key={c.id} label={c.name} href={listHref(keyword, c.id, filter?.key)} active={top?.id === c.id} />
           ))}
       </nav>
 
@@ -68,7 +80,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
               {filterLinks.map((f) => (
                 <li key={f.label}>
                   <Link
-                    href={listHref(category, f.key)}
+                    href={listHref(keyword, category, f.key)}
                     aria-current={f.key === filter?.key ? 'true' : undefined}
                     className={`flex min-h-11 items-center rounded-tag px-3 text-body hover:bg-brand-50 aria-[current]:font-semibold aria-[current]:text-brand-700 ${FOCUS}`}
                   >
@@ -83,9 +95,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
       {cards.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-14 text-center">
-          <p className="text-title-4 text-ink">조건에 맞는 강좌가 없어요</p>
-          <p className="text-body text-ink-body">다른 분야나 모집 상태를 골라 보세요.</p>
-          {(category || filter) && (
+          <p className="text-title-4 text-ink">{keyword ? '찾는 강좌가 없어요' : '조건에 맞는 강좌가 없어요'}</p>
+          <p className="whitespace-pre-line break-keep text-body text-ink-body">
+            {keyword ? '낱말을 줄여서 다시 검색하거나\n전체 강좌에서 골라 보세요.' : '다른 분야나 모집 상태를 골라 보세요.'}
+          </p>
+          {(keyword || category || filter) && (
             <ButtonLink href="/courses" variant="secondary" size="md">
               전체 강좌 보기
             </ButtonLink>

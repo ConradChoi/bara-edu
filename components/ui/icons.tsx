@@ -43,3 +43,20 @@ export function ChevronDownIcon({ className = 'h-6 w-6' }: IconProps) {
     </svg>
   );
 }
+
+export function SearchIcon({ className = 'h-6 w-6' }: IconProps) {
+  return (
+    <svg {...BASE} strokeWidth={2} className={className}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon({ className = 'h-6 w-6' }: IconProps) {
+  return (
+    <svg {...BASE} strokeWidth={2} className={className}>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}

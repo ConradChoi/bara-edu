@@ -2,11 +2,13 @@ import ComingSoon from '@/components/home/ComingSoon';
 import CourseSection from '@/components/home/CourseSection';
 import DiagnosisCard from '@/components/home/DiagnosisCard';
 import HelpSection from '@/components/home/HelpSection';
+import SearchForm from '@/components/courses/SearchForm';
 import HomeHero from '@/components/home/HomeHero';
 import NoticeModal from '@/components/home/NoticeModal';
 import QuickLinks from '@/components/home/QuickLinks';
 import StepCards from '@/components/ui/StepCards';
 import { HOME_STEPS } from '@/data/guide';
+import { getHomeBanners } from '@/lib/banners';
 import { createClient } from '@/lib/db/server';
 import { organizationJsonLd, serializeJsonLd } from '@/lib/seo/organization-jsonld';
 
@@ -27,9 +29,12 @@ export default async function RootPage() {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [
+    {
+      data: { user },
+    },
+    banners,
+  ] = await Promise.all([supabase.auth.getUser(), getHomeBanners()]);
 
   return (
     <>
@@ -39,7 +44,10 @@ export default async function RootPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd()) }}
       />
       <NoticeModal />
-      <HomeHero isLoggedIn={Boolean(user)} />
+      <div className="px-5 pb-3.5 pt-2 lg:hidden">
+        <SearchForm placeholder="강좌를 검색해 보세요" />
+      </div>
+      <HomeHero isLoggedIn={Boolean(user)} banners={banners} />
       <QuickLinks />
       <CourseSection />
       <div className="px-5 pb-9 lg:hidden">

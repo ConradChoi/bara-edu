@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { href: '/admin/operators', label: '운영자 관리' },
   { href: '/admin/assignments', label: '과제 검토' },
   { href: '/admin/certificates', label: '수료 관리' },
+  { href: '/admin/banners', label: '배너 관리' },
   { href: '/admin/cms', label: '약관·정책 CMS' },
   { href: '/admin/selfcheck', label: '진단 결과 조회' },
   { href: '/admin/selfcheck/leads', label: '강사과정 문의' },
