@@ -38,6 +38,9 @@ test('요약이 보이는 화면에는 결과 링크 공개 범위 안내(print-
   const html = await render();
   expect(html).toContain(RESULT_COPY.linkNotice);
   expect(html).toMatch(/class="print-hide[^"]*"[^>]*>.*결과 링크/);
+  // 추천 과정 바로 아래, 로그인 안내보다 앞
+  expect(html.indexOf(RESULT_COPY.linkNotice)).toBeGreaterThan(html.indexOf('추천 과정'));
+  expect(html.indexOf(RESULT_COPY.linkNotice)).toBeLessThan(html.indexOf('자세한 결과도 볼 수 있어요'));
 });
 
 const baseSummary = {

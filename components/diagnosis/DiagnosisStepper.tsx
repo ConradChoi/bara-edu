@@ -1,10 +1,16 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { submitDiagnosis } from '@/app/actions/diagnosis';
 import BoldText from '@/components/diagnosis/BoldText';
 import { buildDraft, DRAFT_KEY, isSubmitSuccessRedirect, LEGACY_DRAFT_KEYS, parseDraft, RESTORE_PAGE, type DraftShape } from '@/components/diagnosis/selfcheck-draft';
+import { Button, buttonClass, ButtonLink, FOCUS } from '@/components/ui/Button';
+import ChoiceField from '@/components/ui/ChoiceField';
+import { DIALOG, DIALOG_PANEL } from '@/components/ui/dialog-look';
+import Notice from '@/components/ui/Notice';
+import ProgressBar from '@/components/ui/ProgressBar';
+import QuestionFieldset from '@/components/ui/QuestionFieldset';
+import TextField from '@/components/ui/TextField';
 import { DIAGNOSIS_QUESTIONS } from '@/data/diagnosis/questions';
 import { DIAGNOSIS_AREAS, DIAGNOSIS_SCALE_LABELS, DIAGNOSIS_VERSION } from '@/data/diagnosis/config';
 import { CURRENT_SENSITIVE_CONSENT_VERSION, SENSITIVE_CONSENT_VERSIONS } from '@/data/diagnosis/consent';
@@ -18,7 +24,7 @@ import {
   SUBMIT_ERROR_COPY,
   type SubmitErrorCode,
 } from '@/data/diagnosis/consent-copy';
-import { siteConfig } from '@/data/site-config';
+import { phoneHref, siteConfig } from '@/data/site-config';
 
 // 30문항 스테퍼(F-DIAG-3/4/5). ConfirmDialog/FormDialog와 동일한 이유로 예외적으로
 // 클라이언트 컴포넌트다 — 페이지 이동·임시저장이라는 클라이언트 상태가 꼭 필요한 화면
@@ -33,6 +39,13 @@ import { siteConfig } from '@/data/site-config';
 const TOTAL_PAGES = 1 + DIAGNOSIS_AREAS.length; // 기본정보 1 + 영역 6
 const SENSITIVE = SENSITIVE_CONSENT_VERSIONS[CURRENT_SENSITIVE_CONSENT_VERSION].text;
 // 1페이지 오류 칸의 화면 순서(첫 오류로 포커스를 옮길 때 쓴다).
+const PANEL = 'rounded-panel border border-line bg-white p-5 lg:p-7';
+const EXPERIENCES = [
+  { value: 'none', label: '처음' },
+  { value: 'past_course', label: '과거 수강' },
+  { value: 'certified', label: '자격 보유' },
+  { value: 'active_use', label: '현재 활용' },
+];
 const PAGE0_ORDER = ['name', 'phone', 'email', 'learningExperience', 'consentPrivacy', 'consentSensitive', 'ageConfirmed'];
 
 export default function DiagnosisStepper({
@@ -50,6 +63,8 @@ export default function DiagnosisStepper({
   serverConsent?: 'privacy' | 'sensitive';
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const restoreDialogRef = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState(0);
   // 서버가 동의 없음(consent-required)으로 돌려보냈으면 그 체크박스의 오류·거부 안내를 바로 보인다.
   const [errorFields, setErrorFields] = useState<Set<string>>(() =>
@@ -62,7 +77,9 @@ export default function DiagnosisStepper({
   const [submitError, setSubmitError] = useState(false);
   // 첫 오류 칸으로 스크롤·포커스. 페이지 전환(hidden 해제)이 렌더된 뒤에 옮기려고 상태로 둔다(n은 같은 칸 재요청용).
   const [focusTarget, setFocusTarget] = useState<{ name: string; n: number } | null>(null);
-  // 진행률 바("n/30문항")용 — uncontrolled input이라 값 자체는 React state로 미러링하지
+  // 쪽을 옮기면 제목으로 초점을 옮긴다(0은 처음 열었을 때: 옮기지 않음).
+  const [headingMove, setHeadingMove] = useState(0);
+  // 답한 문항 수("30문항 중 n문항")용 — uncontrolled input이라 값 자체는 React state로 미러링하지
   // 않지만, "몇 개 응답했는지" 개수만 onChange 시점에 다시 세어 state로 반영한다(렌더 중
   // ref를 직접 읽지 않기 위해 — react-hooks/refs 규칙).
   const [answeredCount, setAnsweredCount] = useState(0);
@@ -101,6 +118,20 @@ export default function DiagnosisStepper({
     if (input instanceof HTMLElement) input.focus({ preventScroll: true });
   }, [focusTarget]);
 
+  useEffect(() => {
+    if (headingMove === 0) return;
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [headingMove]);
+
+  useEffect(() => {
+    // showModal이 뒤쪽 화면을 막고 초점을 창 안에 가둔다. 시험 환경(jsdom)에는 이 함수가 없다.
+    // 초점은 제목에 둔다 — 첫 버튼(새로 시작하기)에 가면 Enter 한 번에 저장한 답이 지워진다.
+    if (!showRestoreDialog) return;
+    restoreDialogRef.current?.showModal?.();
+    restoreDialogRef.current?.querySelector('h2')?.focus();
+  }, [showRestoreDialog]);
+
   function countAnswered(form: HTMLFormElement): number {
     let count = 0;
     for (const q of DIAGNOSIS_QUESTIONS) {
@@ -133,6 +164,8 @@ export default function DiagnosisStepper({
     setShowRestoreDialog(false);
     if (serverError === 'consent-required') {
       setFocusTarget({ name: serverConsent === 'privacy' ? 'consentPrivacy' : 'consentSensitive', n: Date.now() });
+    } else {
+      setHeadingMove((n) => n + 1);
     }
   }
 
@@ -218,12 +251,13 @@ export default function DiagnosisStepper({
     const nextPage = Math.min(page + 1, TOTAL_PAGES - 1);
     saveDraft();
     setPage(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setHeadingMove((n) => n + 1);
   }
 
   function goPrev() {
+    setErrorFields(new Set());
     setPage((p) => Math.max(p - 1, 0));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setHeadingMove((n) => n + 1);
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -252,126 +286,163 @@ export default function DiagnosisStepper({
     }
   }
 
-  const scaleLabelById: Record<number, string> = Object.fromEntries(DIAGNOSIS_SCALE_LABELS.map((s) => [s.score, s.label]));
   const privacyError = errorFields.has('consentPrivacy');
   const sensitiveError = errorFields.has('consentSensitive');
+  const contactError = errorFields.has('phone') || errorFields.has('email');
   const refusal = <RefusalBox />;
 
   return (
-    <div className="mx-auto flex max-w-[520px] flex-col gap-5 px-5 py-8">
+    <div className="mx-auto max-w-[840px] px-5 pb-12 pt-8 lg:pb-[104px] lg:pt-12">
       {showRestoreDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-n-9/40 p-4">
-          <div className="flex w-[min(320px,calc(100vw-32px))] flex-col gap-4 rounded-lg bg-n-0 p-5 shadow-lg">
-            <h2 className="text-[18px] font-semibold text-n-9">{DRAFT_RESTORE_COPY.title}</h2>
-            <div className="flex flex-col gap-2 text-[16px] text-n-8">
+        <dialog
+          ref={restoreDialogRef}
+          aria-labelledby="draft-title"
+          className={DIALOG}
+          // 고르지 않고 Esc로 닫으면 첫 입력이 저장한 답을 덮어쓴다. 두 버튼 중 하나를 고를 때까지 다시 연다.
+          onCancel={(e) => e.preventDefault()}
+          onClose={(e) => e.currentTarget.showModal()}
+        >
+          <div className={DIALOG_PANEL}>
+            <h2 id="draft-title" tabIndex={-1} className="text-title-3 text-ink outline-none">
+              {DRAFT_RESTORE_COPY.title}
+            </h2>
+            <div className="flex flex-col gap-2 break-keep text-body text-ink-body">
               <p>{DRAFT_RESTORE_COPY.body}</p>
               <p>{DRAFT_RESTORE_COPY.consent}</p>
               <p>{DRAFT_RESTORE_COPY.shared}</p>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:*:flex-1">
+              <Button
+                variant="secondary"
                 onClick={() => {
-                  try {
-                    window.localStorage.removeItem(DRAFT_KEY);
-                  } catch {
-                    // ignore
-                  }
+                  clearDraft();
                   pendingDraftRef.current = null;
                   setHasDraft(false);
                   closeRestoreDialog();
                 }}
-                className="min-h-12 flex-1 rounded-pill border border-n-3 text-[15px] font-medium text-n-8"
               >
                 {DRAFT_RESTORE_COPY.startNew}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 onClick={() => {
                   if (pendingDraftRef.current) applyDraft(pendingDraftRef.current);
                   closeRestoreDialog();
                 }}
-                className="min-h-12 flex-1 rounded-pill bg-pink-deep text-[15px] font-semibold text-white"
               >
                 {DRAFT_RESTORE_COPY.continue}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
-      {serverError === 'consent-outdated' ? (
-        <div role="alert" className="rounded-md border border-warning bg-warning/10 px-3.5 py-3 text-[16px] font-medium text-n-9">
-          {OUTDATED_ERROR_COPY.base}
-          {hasDraft && ` ${OUTDATED_ERROR_COPY.answersKept}`}
-        </div>
-      ) : (
-        serverError && (
-          <div role="alert" className="rounded-md border border-danger bg-danger/10 px-3.5 py-3 text-[13px] font-medium text-danger-strong">
-            {SUBMIT_ERROR_COPY[serverError]}
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-end justify-between gap-4">
+            <h1 ref={headingRef} tabIndex={-1} className="break-keep text-title-m1 text-ink outline-none lg:text-title-2">
+              {page === 0 ? '기본정보' : DIAGNOSIS_AREAS[page - 1].name}
+            </h1>
+            <p className="shrink-0 text-body-strong text-ink-body">
+              <span className="sr-only">전체 {TOTAL_PAGES}쪽 중 {page + 1}쪽</span>
+              <span aria-hidden="true">
+                {page + 1}/{TOTAL_PAGES}
+              </span>
+            </p>
           </div>
-        )
-      )}
+          <ProgressBar value={((page + 1) / TOTAL_PAGES) * 100} />
+          <p className="text-body text-ink-muted">
+            {page === 0 ? '진단을 위해 몇 가지 정보가 필요해요' : `${DIAGNOSIS_QUESTIONS.length}문항 중 ${answeredCount}문항에 답했어요`}
+          </p>
+        </div>
 
-      <form ref={formRef} onSubmit={handleSubmit} onChange={handleChange} noValidate className="flex flex-col gap-5">
-        {/* ===== 1페이지: 기본정보 ===== */}
-        <div hidden={page !== 0} className="flex flex-col gap-4">
-          <p className="text-[12px] font-semibold text-pink-ink">1/{TOTAL_PAGES} · 기본정보</p>
-          <p className="text-[13px] text-n-6">진단을 위해 몇 가지 정보가 필요해요</p>
+        {serverError === 'consent-outdated' ? (
+          <Notice tone="caution" urgent>
+            {OUTDATED_ERROR_COPY.base}
+            {hasDraft && ` ${OUTDATED_ERROR_COPY.answersKept}`}
+          </Notice>
+        ) : (
+          serverError && <Notice tone="negative">{SUBMIT_ERROR_COPY[serverError]}</Notice>
+        )}
 
-          <TextField name="name" label="이름 *" placeholder="이름을 입력해 주세요" defaultValue={defaultName} hasError={errorFields.has('name')} />
-          {/* 휴대전화/이메일은 최소 1개만 필수(최소수집 원칙) — 하나라도 입력하면 나머지 필드의
-              에러 표시는 함께 사라진다(둘 다 같은 missing 집합에 들어가므로). */}
-          <TextField
-            name="phone"
-            label="휴대전화 (연락처 1개는 필수)"
-            placeholder="01012345678"
-            defaultValue={defaultPhone}
-            hasError={errorFields.has('phone')}
-          />
-          <TextField
-            name="email"
-            label="이메일 (연락처 1개는 필수)"
-            placeholder="you@example.com"
-            defaultValue={defaultEmail}
-            hasError={errorFields.has('email')}
-          />
-          {(errorFields.has('phone') || errorFields.has('email')) && (
-            <p className="-mt-2 text-[11px] text-danger-strong">휴대전화 또는 이메일 중 최소 1개는 입력해 주세요</p>
-          )}
+        <form ref={formRef} onSubmit={handleSubmit} onChange={handleChange} noValidate className="flex flex-col gap-5">
+          {/* ===== 1페이지: 기본정보 ===== */}
+          <div hidden={page !== 0} className="flex flex-col gap-5">
+            <div className={`${PANEL} flex flex-col gap-6`}>
+              <div data-field="name">
+                <TextField
+                  id="name"
+                  name="name"
+                  label="이름"
+                  required
+                  placeholder="이름을 입력해 주세요"
+                  defaultValue={defaultName}
+                  autoComplete="name"
+                  error={errorFields.has('name') ? '이름을 입력해 주세요' : undefined}
+                />
+              </div>
+              {/* 휴대전화·이메일은 하나만 있으면 된다(최소수집 원칙). 둘 다 비었을 때만 두 칸에 같은 오류를 보인다. */}
+              <div data-field="phone">
+                <TextField
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  label="휴대전화"
+                  placeholder="010-0000-0000"
+                  defaultValue={defaultPhone}
+                  autoComplete="tel"
+                  aria-describedby="contact-help"
+                  error={contactError ? CONTACT_ERROR : undefined}
+                />
+              </div>
+              <div data-field="email" className="flex flex-col gap-2">
+                <TextField
+                  id="email"
+                  name="email"
+                  type="email"
+                  label="이메일"
+                  placeholder="example@email.com"
+                  defaultValue={defaultEmail}
+                  autoComplete="email"
+                  aria-describedby="contact-help"
+                  error={contactError ? CONTACT_ERROR : undefined}
+                />
+                <p id="contact-help" className="break-keep text-small text-ink-muted">
+                  휴대전화와 이메일 가운데 하나는 꼭 입력해 주세요.
+                </p>
+              </div>
 
-          <div data-field="learningExperience" className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] text-n-7">도형심리 학습 경험 *</span>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { value: 'none', label: '처음' },
-                { value: 'past_course', label: '과거 수강' },
-                { value: 'certified', label: '자격 보유' },
-                { value: 'active_use', label: '현재 활용' },
-              ].map((opt) => (
-                <label
-                  key={opt.value}
-                  className="cursor-pointer rounded-pill border border-n-3 px-3.5 py-2 text-[12.5px] text-n-7 has-[:checked]:border-pink has-[:checked]:bg-pink/10 has-[:checked]:text-pink-ink"
-                >
-                  <input type="radio" name="learningExperience" value={opt.value} className="sr-only" />
-                  {opt.label}
-                </label>
-              ))}
+              <fieldset
+                data-field="learningExperience"
+                aria-describedby={errorFields.has('learningExperience') ? 'learningExperience-error' : undefined}
+              >
+                <legend className="text-body-strong text-ink">
+                  도형심리 학습 경험<span aria-hidden="true"> *</span>
+                </legend>
+                <div className="mt-1 flex flex-col">
+                  {EXPERIENCES.map((o) => (
+                    <ChoiceField key={o.value} type="radio" name="learningExperience" value={o.value} required>
+                      {o.label}
+                    </ChoiceField>
+                  ))}
+                </div>
+                {errorFields.has('learningExperience') && (
+                  <p id="learningExperience-error" className="mt-1 text-small text-negative-strong">
+                    지금까지의 학습 경험을 선택해 주세요
+                  </p>
+                )}
+              </fieldset>
+
+              <TextField id="certificateLevel" name="certificateLevel" label="보유 자격 수준 (선택)" placeholder="예: 도형기질활용지도자 2급" />
             </div>
-            {errorFields.has('learningExperience') && <p className="text-[11px] text-danger-strong">지금까지의 학습 경험을 선택해 주세요</p>}
-          </div>
 
-          <TextField name="certificateLevel" label="보유 자격 수준 (선택)" placeholder="예: 도형기질활용지도자 2급" />
-
-          {/* 동의 3개는 각자 다른 상자·체크박스·오류 문구(제22조 구분 동의). 상자 사이 24px. */}
-          <div className="mt-2 flex flex-col gap-6">
+            {/* 동의 3개는 각자 다른 상자·체크박스·오류 문구(제22조 구분 동의). */}
             {/* ① 개인정보 수집·이용 */}
-            <section role="group" aria-labelledby="consent-privacy-title" className="flex flex-col gap-3 rounded-lg border-2 border-n-3 bg-n-0 p-4">
-              <div id="consent-privacy-summary" className="flex flex-col gap-2">
-                <h2 id="consent-privacy-title" className="text-[16px] font-semibold text-n-9">
+            <section role="group" aria-labelledby="consent-privacy-title" className={`${PANEL} flex flex-col gap-3`}>
+              <div id="consent-privacy-summary" className="break-keep flex flex-col gap-3">
+                <h2 id="consent-privacy-title" className="text-title-4 text-ink">
                   {PRIVACY_CONSENT_COPY.title}
                 </h2>
-                <ul className="flex flex-col gap-2 text-[16px] leading-relaxed text-n-8">
+                <ul className="flex flex-col gap-2.5 text-body text-ink-body">
                   {PRIVACY_CONSENT_COPY.items.map((item) => (
                     <li key={item}>
                       <BoldText text={item} />
@@ -390,7 +461,7 @@ export default function DiagnosisStepper({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={PRIVACY_CONSENT_COPY.linkSr}
-                className="inline-flex min-h-12 items-center self-start text-[14px] text-n-7 underline underline-offset-2"
+                className={`inline-flex min-h-11 items-center self-start rounded-tag text-body-strong text-brand-700 underline underline-offset-4 ${FOCUS}`}
               >
                 {PRIVACY_CONSENT_COPY.link}
               </a>
@@ -398,23 +469,16 @@ export default function DiagnosisStepper({
             {privacyError && !sensitiveError && refusal}
 
             {/* ② 민감정보 처리(sc-v1 원문). 고지 4항목은 요약·자세히 모두 항상 보인다(접지 않음). */}
-            <section
-              role="group"
-              aria-labelledby="consent-sensitive-title"
-              className="flex flex-col gap-3 rounded-lg border-2 border-l-4 border-n-3 border-l-indigo bg-n-0 p-4"
-            >
-              <div id="consent-sensitive-summary" className="flex flex-col gap-2">
-                <div className="flex items-start gap-2">
-                  <span className="mt-0.5 shrink-0 rounded-pill bg-indigo/10 px-2 py-0.5 text-[14px] font-semibold text-indigo">필수</span>
-                  <h2 id="consent-sensitive-title" className="text-[16px] font-medium text-n-9">
-                    <BoldText text={SENSITIVE.title} />
-                  </h2>
-                </div>
-                <p className="text-[16px] text-n-8">{SENSITIVE.what}</p>
-                <p className="text-[16px] leading-relaxed text-n-8">
+            <section role="group" aria-labelledby="consent-sensitive-title" className={`${PANEL} flex flex-col gap-3`}>
+              <div id="consent-sensitive-summary" className="break-keep flex flex-col gap-3 text-body text-ink-body">
+                <h2 id="consent-sensitive-title" className="text-title-4 text-ink [&_strong]:font-bold">
+                  <BoldText text={SENSITIVE.title} />
+                </h2>
+                <p>{SENSITIVE.what}</p>
+                <p>
                   <BoldText text={SENSITIVE.intro} />
                 </p>
-                <ul className="flex flex-col gap-3 text-[16px] leading-relaxed text-n-8">
+                <ul className="flex flex-col gap-3">
                   {SENSITIVE.items.map((item) => (
                     <li key={item.key} className="flex flex-col gap-0.5">
                       <span>
@@ -426,7 +490,7 @@ export default function DiagnosisStepper({
                     </li>
                   ))}
                 </ul>
-                <p className="text-[16px] leading-relaxed text-n-7">{SENSITIVE.linkNotice}</p>
+                <p>{SENSITIVE.linkNotice}</p>
               </div>
               <input type="hidden" name="consentSensitiveVersion" value={CURRENT_SENSITIVE_CONSENT_VERSION} />
               <ConsentCheck
@@ -435,117 +499,93 @@ export default function DiagnosisStepper({
                 describedBy="consent-sensitive-summary"
                 error={sensitiveError ? SENSITIVE_REFUSAL_COPY.error : null}
               />
-              <p className="text-[14px] text-n-7">{SENSITIVE.withdraw}</p>
+              <p className="break-keep text-body text-ink-body">{SENSITIVE.withdraw}</p>
             </section>
             {sensitiveError && refusal}
 
             {/* ③ 만 14세 이상. 회원가입과 달리 이 화면은 로그인 없이 개인정보를 직접 수집하는 첫 경로라
                 별도 연령 확인이 필요하다(PIPA 제22조의2). RPC(submit_diagnosis)도 서버에서 다시 확인한다. */}
-            <ConsentCheck name="ageConfirmed" label={AGE_CONFIRM_COPY.check} error={errorFields.has('ageConfirmed') ? AGE_CONFIRM_COPY.error : null} />
-          </div>
-        </div>
-
-        {/* ===== 2~7페이지: 영역별 5문항 ===== */}
-        {DIAGNOSIS_AREAS.map((area, areaIdx) => (
-          <div key={area.code} hidden={page !== areaIdx + 1} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-[12px]">
-                <span className="font-semibold text-n-9">{answeredCount}/30문항 응답</span>
-                <span className="text-n-6">
-                  {areaIdx + 2}/{TOTAL_PAGES} · {area.name}
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-n-2">
-                <div
-                  className="h-1.5 rounded-full bg-pink transition-all"
-                  style={{ width: `${(answeredCount / DIAGNOSIS_QUESTIONS.length) * 100}%` }}
-                />
-              </div>
+            <div className={PANEL}>
+              <ConsentCheck name="ageConfirmed" label={AGE_CONFIRM_COPY.check} error={errorFields.has('ageConfirmed') ? AGE_CONFIRM_COPY.error : null} />
             </div>
-
-            {errorFields.size > 0 && page === areaIdx + 1 && (
-              <div className="rounded-md border border-danger bg-danger/10 px-3 py-2.5 text-[12.5px] font-medium text-danger-strong">
-                5문항 중 {errorFields.size}문항에 아직 답하지 않았어요. 표시된 문항에 답해 주세요.
-              </div>
-            )}
-
-            {DIAGNOSIS_QUESTIONS.filter((q) => q.area === area.code).map((q) => (
-              <fieldset
-                key={q.code}
-                data-field={q.code}
-                className={`flex flex-col gap-2 rounded-lg border p-3.5 ${errorFields.has(q.code) ? 'border-danger' : 'border-n-3'}`}
-              >
-                <legend className="px-0.5 text-[13px] font-medium text-n-9">{q.text}</legend>
-                {DIAGNOSIS_SCALE_LABELS.map((s) => (
-                  <label key={s.score} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[12.5px] text-n-7">
-                    <input type="radio" name={q.code} value={s.score} required className="h-4 w-4 shrink-0" />
-                    <span>
-                      <span className="mr-1.5 text-n-6">{s.score}.</span>
-                      {scaleLabelById[s.score]}
-                    </span>
-                  </label>
-                ))}
-                {errorFields.has(q.code) && <p className="text-[11px] text-danger-strong">이 문항에 답해 주세요</p>}
-              </fieldset>
-            ))}
           </div>
-        ))}
 
-        {submitError && (
-          <div className="rounded-md border border-danger bg-danger/10 px-3.5 py-3 text-[13px] font-medium text-danger-strong">
-            제출에 실패했어요. 잠시 후 다시 시도해 주세요.
-          </div>
-        )}
+          {/* ===== 2~7페이지: 영역별 5문항 ===== */}
+          {DIAGNOSIS_AREAS.map((area, areaIdx) => (
+            <div key={area.code} hidden={page !== areaIdx + 1} className="flex flex-col gap-5">
+              {errorFields.size > 0 && page === areaIdx + 1 && (
+                <Notice tone="negative">5문항 중 {errorFields.size}문항에 아직 답하지 않았어요. 표시된 문항에 답해 주세요.</Notice>
+              )}
+              {DIAGNOSIS_QUESTIONS.map((q, i) =>
+                q.area !== area.code ? null : (
+                  <QuestionFieldset
+                    key={q.code}
+                    no={i + 1}
+                    question={q.text}
+                    field={q.code}
+                    error={errorFields.has(q.code) ? '이 문항에 답해 주세요' : undefined}
+                  >
+                    {DIAGNOSIS_SCALE_LABELS.map((s) => (
+                      <ChoiceField key={s.score} type="radio" name={q.code} value={s.score} required>
+                        {s.label}
+                      </ChoiceField>
+                    ))}
+                  </QuestionFieldset>
+                )
+              )}
+            </div>
+          ))}
 
-        <div className="flex gap-3">
-          {page > 0 && (
-            <button
-              type="button"
-              onClick={goPrev}
-              className="h-11 flex-1 rounded-pill border border-n-3 text-[13px] font-medium text-n-7"
-            >
-              이전
-            </button>
-          )}
-          {page < TOTAL_PAGES - 1 ? (
-            <button type="button" onClick={goNext} className="h-11 flex-1 rounded-pill bg-pink-deep text-[13px] font-semibold text-white">
+          {submitError && <Notice tone="negative">제출하지 못했어요. 잠시 후 다시 시도해 주세요.</Notice>}
+
+          {page === 0 ? (
+            <Button onClick={goNext} full>
               다음
-            </button>
+            </Button>
           ) : (
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-11 flex-1 rounded-pill bg-pink-deep text-[13px] font-semibold text-white disabled:opacity-60"
-            >
-              {submitting ? '제출 중...' : '제출하고 결과 보기'}
-            </button>
+            <div className="flex justify-between gap-3">
+              <Button variant="secondary" onClick={goPrev}>
+                이전
+              </Button>
+              {page < TOTAL_PAGES - 1 ? (
+                <Button key="next" onClick={goNext}>
+                  다음
+                </Button>
+              ) : (
+                <Button key="submit" type="submit" disabled={submitting}>
+                  {submitting ? '제출하는 중이에요' : '제출하고 결과 보기'}
+                </Button>
+              )}
+            </div>
           )}
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }
 
-// 동의 체크 행: 라벨 전체가 터치 영역(56px), 24px 체크박스. 오류는 칸 바로 아래(aria-live polite, 아이콘 + 글자).
+const CONTACT_ERROR = '휴대전화 또는 이메일 중 최소 1개는 입력해 주세요';
+
+// 동의 체크 행: 라벨 전체가 터치 영역(52px), 24px 체크박스. 오류는 칸 바로 아래(aria-live polite, 아이콘 + 글자).
 function ConsentCheck({ name, label, describedBy, error }: { name: string; label: string; describedBy?: string; error: string | null }) {
   const errorId = `${name}-error`;
   const describedByIds = [describedBy, error ? errorId : null].filter(Boolean).join(' ') || undefined;
   return (
     <div data-field={name} className="flex flex-col gap-1">
-      <label className="flex min-h-[56px] cursor-pointer items-center gap-3 text-[16px] font-medium text-n-9">
+      <label className="flex min-h-[52px] cursor-pointer items-center gap-3 text-body-strong text-ink">
         <input
           type="checkbox"
           name={name}
           required
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByIds}
-          className={`h-6 w-6 shrink-0 accent-indigo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo ${error ? 'outline outline-2 outline-danger' : ''}`}
+          className={`h-6 w-6 shrink-0 accent-brand-700 ${FOCUS} ${error ? 'outline-2 outline-negative' : ''}`}
         />
-        <span>{label}</span>
+        <span className="break-keep">{label}</span>
       </label>
       <div aria-live="polite">
         {error && (
-          <p id={errorId} className="flex items-start gap-1.5 text-[14px] font-medium text-danger-strong">
+          <p id={errorId} className="flex items-start gap-1.5 break-keep text-small-strong text-negative-strong">
             <span aria-hidden="true">⚠</span>
             <span>{error}</span>
           </p>
@@ -557,50 +597,19 @@ function ConsentCheck({ name, label, describedBy, error }: { name: string; label
 
 // 동의하지 않을 때의 다른 길(D2). 오류가 아니라 대안이므로 중립 톤. 포커스는 옮기지 않는다(체크박스에 남아 바로 고칠 수 있게).
 function RefusalBox() {
-  const tel = `tel:${siteConfig.phone.replace(/[^0-9+]/g, '')}`;
   return (
-    <div role="region" aria-label={SENSITIVE_REFUSAL_COPY.altTitle} className="-mt-3 flex flex-col gap-3 rounded-lg border border-n-3 bg-n-1 p-4">
-      <p className="text-[16px] text-n-8">{SENSITIVE_REFUSAL_COPY.notSent}</p>
-      <p className="text-[16px] font-semibold text-n-9">{SENSITIVE_REFUSAL_COPY.altTitle}</p>
-      <Link
-        href="/courses"
-        className="flex min-h-12 w-full items-center justify-center rounded-pill border border-n-3 bg-n-0 px-4 text-[16px] font-medium text-n-8"
-      >
-        {SENSITIVE_REFUSAL_COPY.courses}
-      </Link>
-      <div className="flex flex-col gap-1">
-        <a href={tel} className="flex min-h-12 w-full items-center justify-center rounded-pill border border-n-3 bg-n-0 px-4 text-[16px] font-medium text-n-8">
+    <div role="region" aria-label={SENSITIVE_REFUSAL_COPY.altTitle} className={`${PANEL} flex flex-col gap-3`}>
+      <p className="break-keep text-body text-ink-body">{SENSITIVE_REFUSAL_COPY.notSent}</p>
+      <p className="break-keep text-body-strong text-ink">{SENSITIVE_REFUSAL_COPY.altTitle}</p>
+      <div className="flex flex-col gap-2.5 sm:flex-row">
+        <ButtonLink href="/courses" variant="secondary">
+          {SENSITIVE_REFUSAL_COPY.courses}
+        </ButtonLink>
+        <a href={phoneHref} className={buttonClass({ variant: 'secondary' })}>
           {fill(SENSITIVE_REFUSAL_COPY.phone, { phone: siteConfig.phone })}
         </a>
-        <p className="text-center text-[14px] text-n-7">{fill(SENSITIVE_REFUSAL_COPY.hours, { hours: siteConfig.supportHours })}</p>
       </div>
+      <p className="text-small text-ink-muted">{fill(SENSITIVE_REFUSAL_COPY.hours, { hours: siteConfig.supportHours })}</p>
     </div>
-  );
-}
-
-function TextField({
-  name,
-  label,
-  placeholder,
-  defaultValue,
-  hasError,
-}: {
-  name: string;
-  label: string;
-  placeholder: string;
-  defaultValue?: string;
-  hasError?: boolean;
-}) {
-  return (
-    <label data-field={name} className="flex flex-col gap-1.5 text-[12.5px] text-n-7">
-      {label}
-      <input
-        name={name}
-        placeholder={placeholder}
-        defaultValue={defaultValue}
-        className={`h-11 rounded-md border bg-n-1 px-3 text-[13px] text-n-9 outline-none focus:border-pink ${hasError ? 'border-danger' : 'border-n-3'}`}
-      />
-      {hasError && <span className="text-[11px] text-danger-strong">필수 항목이에요</span>}
-    </label>
   );
 }

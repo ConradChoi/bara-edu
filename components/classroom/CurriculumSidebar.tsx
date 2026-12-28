@@ -1,25 +1,19 @@
 import Link from 'next/link';
-import ProgressBar from '@/components/classroom/ProgressBar';
-import StatusBadge from '@/components/admin/StatusBadge';
+import { FOCUS } from '@/components/ui/Button';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import type { CourseExamStatus, CourseMaterial, Lesson } from '@/lib/types';
 
-const EXAM_STATUS_LABEL: Record<CourseExamStatus, string> = {
-  locked: '잠김',
-  not_ready: '준비중',
-  available: '응시 가능',
-  passed: '합격',
-  exhausted: '응시 횟수 소진',
-};
-const EXAM_STATUS_TONE: Record<CourseExamStatus, 'neutral' | 'info' | 'success' | 'danger'> = {
-  locked: 'neutral',
-  not_ready: 'neutral',
-  available: 'info',
-  passed: 'success',
-  exhausted: 'danger',
+const EXAM_STATUS: Record<CourseExamStatus, { label: string; tone: StatusTone }> = {
+  locked: { label: '잠김', tone: 'neutral' },
+  not_ready: { label: '준비 중', tone: 'neutral' },
+  available: { label: '응시 가능', tone: 'brand' },
+  passed: { label: '합격', tone: 'positive' },
+  exhausted: { label: '응시 횟수 소진', tone: 'negative' },
 };
 
-// F-LRN-1: 완료(✓)/진행중(▶)/예정(○) 표시, 자유 수강(Q4 — 잠금 없음).
-// 모바일(390px)에서는 <details>로 접고 펼친다 — client JS 없이 순수 HTML로 처리.
+const LINK = `text-body text-brand-700 underline underline-offset-4 ${FOCUS}`;
+
+// F-LRN-1: 강의 목록과 완료 표시. 순서에 상관없이 들을 수 있다(Q4 — 잠금 없음).
 export default function CurriculumSidebar({
   lessons,
   completedLessonIds,
@@ -31,86 +25,89 @@ export default function CurriculumSidebar({
   lessons: Lesson[];
   completedLessonIds: Set<string>;
   courseId: string;
-  currentLessonId: string;
+  currentLessonId?: string;
   materials: CourseMaterial[];
   // requiresExam=false인 강좌는 null — 섹션 자체를 숨긴다(F-LRN-7).
   examStatus?: CourseExamStatus | null;
 }) {
-  const list = (
-    <ul className="flex flex-col gap-1">
-      {lessons.map((lesson, index) => {
-        const isCompleted = completedLessonIds.has(lesson.id);
-        const isCurrent = lesson.id === currentLessonId;
-        const icon = isCompleted ? '✓' : isCurrent ? '▶' : '○';
-
-        return (
-          <li key={lesson.id}>
-            <Link
-              href={`/learn/${courseId}/${lesson.id}`}
-              className={`flex items-center gap-2 rounded-md px-3 py-2 text-[13px] ${
-                isCurrent ? 'bg-indigo/10 font-semibold text-indigo' : 'text-n-7'
-              }`}
-            >
-              <span className="w-4 text-center text-[12px]">{icon}</span>
-              <span className="flex-1">
-                {index + 1}강. {lesson.title}
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-
   return (
-    <div className="flex w-full flex-col gap-4 border-n-3 md:w-[240px] md:shrink-0 md:border-r md:pr-4">
-      <details className="md:hidden" open>
-        <summary className="cursor-pointer text-[13px] font-semibold text-n-9">커리큘럼</summary>
-        <div className="mt-2">{list}</div>
-      </details>
-      <div className="hidden md:block">
-        <h2 className="mb-2 text-[13px] font-semibold text-n-9">커리큘럼</h2>
-        {list}
-      </div>
-      <ProgressBar completed={completedLessonIds.size} total={lessons.length} />
-      {materials.length > 0 && (
-        <div>
-          <h2 className="mb-2 text-[13px] font-semibold text-n-9">교재</h2>
-          <ul className="flex flex-col gap-1.5">
-            {materials.map((material) => (
-              <li key={material.id} className="rounded-md bg-n-1 px-3 py-2 text-[12.5px]">
-                <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 text-[11px] font-medium text-n-6">{material.kind === 'main' ? '주교재' : '보조교재'}</span>
-                  <span className="flex-1 font-medium text-n-9">{material.title}</span>
-                </div>
-                {(material.publisher || material.purchaseUrl) && (
-                  <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-n-6">
-                    {material.publisher && <span>{material.publisher}</span>}
-                    {material.purchaseUrl && (
-                      <a href={material.purchaseUrl} target="_blank" rel="noopener noreferrer" className="text-indigo underline">
-                        구매하기
-                      </a>
+    <div className="flex flex-col gap-7">
+      <nav aria-labelledby="lesson-list">
+        <h2 id="lesson-list" className="text-title-4 text-ink">
+          강의 목록
+        </h2>
+        {/* 768px 미만은 머리글에 진도 자리가 없어 여기에 적는다(ClassroomShell). */}
+        <p className="mt-1 text-body text-ink-body md:hidden">
+          {lessons.length}강 중 {completedLessonIds.size}강 완료
+        </p>
+        <ol className="mt-2">
+          {lessons.map((lesson, index) => {
+            const isCompleted = completedLessonIds.has(lesson.id);
+            const isCurrent = lesson.id === currentLessonId;
+            return (
+              <li key={lesson.id} className="border-b border-line last:border-b-0">
+                <Link
+                  href={`/learn/${courseId}/${lesson.id}`}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={`group flex min-h-12 gap-3.5 rounded-control py-3 text-body ${FOCUS} ${
+                    isCurrent ? 'my-1 bg-brand-100 px-3 font-semibold text-ink' : 'text-ink'
+                  }`}
+                >
+                  <span className={`w-8 shrink-0 ${isCurrent ? 'text-brand-700' : 'text-ink-muted'}`}>{index + 1}강</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="break-keep group-hover:text-brand-700">{lesson.title}</span>
+                    {(isCurrent || isCompleted) && (
+                      <span className="text-small-strong leading-normal">
+                        {isCurrent && <span className="text-brand-700">지금 듣는 강의</span>}
+                        {isCurrent && isCompleted && <span className="text-brand-700"> · </span>}
+                        {isCompleted && <span className="text-positive-strong">학습 완료</span>}
+                      </span>
                     )}
-                  </div>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {materials.length > 0 && (
+        <section>
+          <h2 className="text-title-4 text-ink">교재</h2>
+          <ul className="mt-2 flex flex-col gap-3">
+            {materials.map((m) => (
+              <li key={m.id} className="break-keep text-body text-ink-body">
+                {m.title} ({m.kind === 'main' ? '주교재' : '보조교재'})
+                {m.publisher && <span className="text-ink-muted"> · {m.publisher}</span>}
+                {m.purchaseUrl && (
+                  <a
+                    href={m.purchaseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${m.title} 구매하기, 새 창에서 열려요`}
+                    className={`${LINK} flex min-h-11 w-fit items-center rounded-tag`}
+                  >
+                    구매하기
+                  </a>
                 )}
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
+
       {examStatus && (
-        <div className="border-t border-n-3 pt-4">
-          <h2 className="mb-2 text-[13px] font-semibold text-n-9">자격시험</h2>
+        <section>
+          <h2 className="text-title-4 text-ink">자격시험</h2>
           <Link
             href={`/learn/${courseId}/exam`}
-            className={`flex items-center justify-between rounded-md px-3 py-2 text-[13px] ${
-              examStatus === 'locked' ? 'text-n-6' : 'font-semibold text-indigo bg-indigo/10'
-            }`}
+            aria-current={currentLessonId ? undefined : 'page'}
+            className={`mt-1 flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-control text-body-strong text-brand-700 hover:underline ${FOCUS}`}
           >
-            <span>시험 응시하기</span>
-            <StatusBadge tone={EXAM_STATUS_TONE[examStatus]}>{EXAM_STATUS_LABEL[examStatus]}</StatusBadge>
+            시험 보기
+            <StatusBadge tone={EXAM_STATUS[examStatus].tone}>{EXAM_STATUS[examStatus].label}</StatusBadge>
           </Link>
-        </div>
+        </section>
       )}
     </div>
   );

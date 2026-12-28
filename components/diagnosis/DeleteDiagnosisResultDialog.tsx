@@ -29,7 +29,7 @@ export default function DeleteDiagnosisResultDialog({
       cancelLabel={DELETE_RESULT_COPY.cancel}
       pendingLabel={DELETE_RESULT_COPY.busy}
       tone="danger"
-      size="lg"
+      look="renewal"
       describe
       initialFocus="cancel"
       extraCheckbox={hasLead ? { name: 'deleteLeads', label: DELETE_RESULT_COPY.withLeads, help: DELETE_RESULT_COPY.withLeadsHelp, defaultChecked: true } : undefined}

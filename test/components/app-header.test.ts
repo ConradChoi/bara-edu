@@ -29,6 +29,9 @@ test('로그인: 로그아웃이 있고 로그인·회원가입은 없다', asyn
   const out = await html('user');
   expect(out).toContain('로그아웃');
   expect(out).toContain('href="/my"');
+  // 약관·동의 문구가 부르는 이름과 새 이름이 모두 보인다
+  expect(out).toContain('마이페이지');
+  expect(out).toContain('내 강의실');
   expect(out).not.toContain('href="/sign-in"');
   expect(out).not.toContain('href="/sign-up"');
 });

@@ -3,6 +3,7 @@
 // error 시 throw)을 따르되, 강의실 전용 조회가 많아 파일을 분리했다.
 
 import { COURSE_COLUMNS, getMyEnrollmentForCourse, mapCourseRow, type CourseRow } from '@/lib/supabase/queries';
+import { summarizeLearning, type LearningOverview } from '@/lib/learning';
 import { createClient } from '@/lib/db/server';
 import type {
   AssignmentSubmissionStatus,
@@ -472,31 +473,61 @@ export async function getMyCertificatesWithCourse(userId: string): Promise<MyCer
   }));
 }
 
-export type CompletedEnrollment = { courseId: string; courseTitle: string; courseSlug: string };
-
-// F-MY-3 "완료" 탭: 진도 100% 강좌(수료증 발급 여부와 무관 — menu-features.md 정의상
-// "완료"와 "수료증"은 서로 독립된 탭이다).
-export async function getCompletedEnrollmentsForUser(userId: string): Promise<CompletedEnrollment[]> {
+// 내 강의실: 수강 중인 강좌들의 강의·진도·과제 상태를 조회 3번으로 모은다(강좌 수가 늘어도 같다).
+export async function getLearningOverview(userId: string, courseIds: string[]): Promise<Record<string, LearningOverview>> {
+  if (courseIds.length === 0) return {};
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('enrollments')
-    .select('course_id, courses(title, slug)')
-    .eq('user_id', userId)
-    .eq('status', 'approved');
-  if (error) throw new Error(error.message);
+  const { data: lessonData, error: lessonError } = await supabase
+    .from('lessons')
+    .select('id, course_id, title, order, has_assignment, lesson_mode, online_scheduled_at')
+    .in('course_id', courseIds)
+    .order('order', { ascending: true });
+  if (lessonError) throw new Error(lessonError.message);
 
-  const rows = data as unknown as { course_id: string; courses: { title: string; slug: string } | null }[];
-  if (rows.length === 0) return [];
+  const lessons = (
+    lessonData as {
+      id: string;
+      course_id: string;
+      title: string;
+      has_assignment: boolean;
+      lesson_mode: Lesson['lessonMode'];
+      online_scheduled_at: string | null;
+    }[]
+  ).map((l) => ({
+    id: l.id,
+    courseId: l.course_id,
+    title: l.title,
+    hasAssignment: l.has_assignment,
+    lessonMode: l.lesson_mode,
+    onlineScheduledAt: l.online_scheduled_at,
+  }));
+  const lessonIds = lessons.map((l) => l.id);
+  const assignmentIds = lessons.filter((l) => l.hasAssignment).map((l) => l.id);
 
-  const stats = await getProgressStatsForCourses(
-    userId,
-    rows.map((r) => r.course_id)
+  const [progress, submissions] = await Promise.all([
+    lessonIds.length === 0
+      ? { data: [], error: null }
+      : supabase.from('progress').select('lesson_id').eq('user_id', userId).in('lesson_id', lessonIds).not('completed_at', 'is', null),
+    assignmentIds.length === 0
+      ? { data: [], error: null }
+      : supabase
+          .from('assignment_submissions')
+          .select('lesson_id, status')
+          .eq('user_id', userId)
+          .in('lesson_id', assignmentIds)
+          .order('submitted_at', { ascending: false }),
+  ]);
+  if (progress.error) throw new Error(progress.error.message);
+  if (submissions.error) throw new Error(submissions.error.message);
+
+  const doneIds = new Set((progress.data as { lesson_id: string }[]).map((p) => p.lesson_id));
+  // 최근 제출이 앞에 오므로 강의마다 처음 나온 것이 지금 상태다.
+  const latest = new Map<string, AssignmentSubmissionStatus>();
+  for (const s of submissions.data as { lesson_id: string; status: AssignmentSubmissionStatus }[]) {
+    if (!latest.has(s.lesson_id)) latest.set(s.lesson_id, s.status);
+  }
+
+  return Object.fromEntries(
+    courseIds.map((id) => [id, summarizeLearning(lessons.filter((l) => l.courseId === id), doneIds, latest)])
   );
-
-  return rows
-    .filter((r) => {
-      const s = stats[r.course_id];
-      return s.totalLessons > 0 && s.completedLessons === s.totalLessons;
-    })
-    .map((r) => ({ courseId: r.course_id, courseTitle: r.courses?.title ?? '(알 수 없음)', courseSlug: r.courses?.slug ?? '' }));
 }

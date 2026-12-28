@@ -66,6 +66,12 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
                 </Link>
               </>
             )}
+            {/* 「내 강의실」과 같은 화면. 약관과 자가진단 동의 문구가 「마이페이지」로 안내해 이름을 남긴다. */}
+            {kind === 'user' && (
+              <Link href="/my" className={TOP_LINK}>
+                마이페이지
+              </Link>
+            )}
             <Link href="/guide#contact" className={TOP_LINK}>
               고객센터
             </Link>
@@ -80,11 +86,11 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
         <div className="-mr-2 flex items-center lg:mr-0">
           <Link
             href="/my"
-            aria-label="마이페이지"
+            aria-label="내 강의실"
             className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-tag text-button text-ink hover:text-brand-700 ${FOCUS}`}
           >
             <UserIcon className="h-[26px] w-[26px] lg:h-6 lg:w-6" />
-            <span className="hidden lg:inline">마이페이지</span>
+            <span className="hidden lg:inline">내 강의실</span>
           </Link>
           <div className="lg:hidden">
             <MenuButton
@@ -108,13 +114,20 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
                     </Link>
                   </li>
                   {kind === 'user' ? (
-                    <li>
-                      <LogoutForm action={logout}>
-                        <button type="submit" className={`cursor-pointer ${PANEL_LINK}`}>
-                          로그아웃
-                        </button>
-                      </LogoutForm>
-                    </li>
+                    <>
+                      <li>
+                        <Link href="/my" className={PANEL_LINK}>
+                          마이페이지
+                        </Link>
+                      </li>
+                      <li>
+                        <LogoutForm action={logout}>
+                          <button type="submit" className={`cursor-pointer ${PANEL_LINK}`}>
+                            로그아웃
+                          </button>
+                        </LogoutForm>
+                      </li>
+                    </>
                   ) : (
                     <>
                       <li>

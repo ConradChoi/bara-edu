@@ -5,7 +5,7 @@ export default function BoldText({ text }: { text: string }) {
   const parts = text.split('**');
   return (
     <>
-      {parts.map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold text-n-9">{part}</strong> : <Fragment key={i}>{part}</Fragment>))}
+      {parts.map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold text-ink">{part}</strong> : <Fragment key={i}>{part}</Fragment>))}
     </>
   );
 }

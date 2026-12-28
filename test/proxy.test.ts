@@ -52,6 +52,13 @@ test('proxy: 공개 경로는 쿠키 없어도 통과', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test('proxy: /my는 메뉴(tab)만 로그인 뒤로 넘기고, 다른 값은 싣지 않는다', async () => {
+  expect(location(await proxy(request('/my?tab=certificates')))).toBe('/sign-in?redirect=%2Fmy%3Ftab%3Dcertificates');
+  expect(location(await proxy(request('/my?tab=diagnosis&deleted=1&q=홍길동')))).toBe('/sign-in?redirect=%2Fmy%3Ftab%3Ddiagnosis');
+  expect(location(await proxy(request('/my?tab=//evil.test')))).toBe('/sign-in?redirect=%2Fmy');
+  expect(location(await proxy(request('/admin/members?q=홍길동&tab=a')))).toBe('/sign-in?redirect=%2Fadmin%2Fmembers');
+});
+
 test('proxy: 쿠키 없이 보호 경로 → /sign-in?redirect=', async () => {
   expect(location(await proxy(request('/learn/abc')))).toBe('/sign-in?redirect=%2Flearn%2Fabc');
   expect(location(await proxy(request('/admin/members')))).toBe('/sign-in?redirect=%2Fadmin%2Fmembers');

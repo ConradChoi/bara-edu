@@ -6,9 +6,8 @@ type Row = { accessToken: string; recommendedTier: string; totalScore: number; c
 let results: Row[] = [];
 vi.mock('@/lib/supabase/diagnosis-queries', () => ({ getMyDiagnosisResults: async () => results }));
 vi.mock('@/lib/supabase/classroom-queries', () => ({
-  getCompletedEnrollmentsForUser: async () => [],
+  getLearningOverview: async () => ({}),
   getMyCertificatesWithCourse: async () => [],
-  getProgressStatsForCourses: async () => ({}),
 }));
 vi.mock('@/lib/supabase/queries', () => ({ getMyEnrollments: async () => [] }));
 const profileQuery = { select: () => profileQuery, eq: () => profileQuery, maybeSingle: async () => ({ data: { name: '회원', email: 'a@b.kr' } }) };

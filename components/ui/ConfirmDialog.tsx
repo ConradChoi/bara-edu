@@ -2,6 +2,7 @@
 
 import { useId, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
+import { DIALOG, DIALOG_PANEL, dialogButton } from '@/components/ui/dialog-look';
 import { LEAD_NOTE_PII_MESSAGE, leadNoteHasPii } from '@/lib/admin-profile-edit';
 
 type ConfirmDialogProps = {
@@ -33,6 +34,8 @@ type ConfirmDialogProps = {
   triggerAriaLabel?: string;
   // 제출 중 확인 버튼 글자(예: "지우는 중이에요"). 주면 제출 중에는 버튼도 비활성화한다.
   pendingLabel?: string;
+  // 'renewal': 사용자 화면의 새 디자인. 주면 size와 관계없이 새 모양으로 그린다.
+  look?: 'renewal';
 };
 
 // 승인/반려/승인취소/삭제 등 여러 관리자 화면에서 재사용하는 확인 다이얼로그.
@@ -57,7 +60,9 @@ export default function ConfirmDialog({
   describe,
   triggerAriaLabel,
   pendingLabel,
+  look,
 }: ConfirmDialogProps) {
+  const renewal = look === 'renewal';
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const baseId = useId();
@@ -91,14 +96,14 @@ export default function ConfirmDialog({
       >
         {triggerLabel}
       </button>
-      <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={descId} className="rounded-lg border border-n-3 p-0 shadow-lg backdrop:bg-n-9/40">
-        <form action={action} className={`flex flex-col gap-4 p-5 ${size === 'lg' ? 'w-[min(320px,calc(100vw-32px))]' : 'w-[320px]'}`}>
+      <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={descId} className={renewal ? DIALOG : 'rounded-lg border border-n-3 p-0 shadow-lg backdrop:bg-n-9/40'}>
+        <form action={action} className={renewal ? DIALOG_PANEL : `flex flex-col gap-4 p-5 ${size === 'lg' ? 'w-[min(320px,calc(100vw-32px))]' : 'w-[320px]'}`}>
           <div className="flex flex-col gap-1">
-            <h2 id={titleId} className="text-[15px] font-semibold text-n-9">
+            <h2 id={titleId} className={renewal ? 'text-title-3 text-ink' : 'text-[15px] font-semibold text-n-9'}>
               {title}
             </h2>
             {description && (
-              <p id={descId} className={size === 'lg' && describe ? 'text-[15px] text-n-8' : 'text-[12.5px] text-n-6'}>
+              <p id={descId} className={renewal ? 'break-keep text-body text-ink-body' : size === 'lg' && describe ? 'text-[15px] text-n-8' : 'text-[12.5px] text-n-6'}>
                 {description}
               </p>
             )}
@@ -117,18 +122,18 @@ export default function ConfirmDialog({
           )}
           {extraCheckbox && (
             <div className="flex flex-col gap-1">
-              <label className="flex min-h-12 cursor-pointer items-center gap-3 text-[15px] font-medium text-n-9">
+              <label className={`flex min-h-12 cursor-pointer items-center gap-3 ${renewal ? 'text-body-strong text-ink' : 'text-[15px] font-medium text-n-9'}`}>
                 <input
                   type="checkbox"
                   name={extraCheckbox.name}
                   defaultChecked={extraCheckbox.defaultChecked}
                   aria-describedby={extraHelpId}
-                  className="h-6 w-6 shrink-0 accent-indigo"
+                  className={`h-6 w-6 shrink-0 ${renewal ? 'accent-brand-700' : 'accent-indigo'}`}
                 />
                 {extraCheckbox.label}
               </label>
               {extraCheckbox.help && (
-                <p id={extraHelpId} className="text-[14px] text-n-7">
+                <p id={extraHelpId} className={renewal ? 'break-keep text-small text-ink-muted' : 'text-[14px] text-n-7'}>
                   {extraCheckbox.help}
                 </p>
               )}
@@ -140,7 +145,9 @@ export default function ConfirmDialog({
               type="button"
               onClick={() => dialogRef.current?.close()}
               className={
-                size === 'lg'
+                renewal
+                  ? dialogButton('cancel')
+                  : size === 'lg'
                   ? 'min-h-12 flex-1 rounded-pill border border-n-3 text-[15px] font-medium text-n-8'
                   : 'h-[38px] flex-1 rounded-pill border border-n-3 text-[13px] font-medium text-n-7'
               }
@@ -150,7 +157,7 @@ export default function ConfirmDialog({
             <SubmitButton
               label={confirmLabel}
               pendingLabel={pendingLabel}
-              className={`flex-1 rounded-pill font-semibold text-white ${size === 'lg' ? 'min-h-12 text-[15px]' : 'h-[38px] text-[13px]'} ${
+              className={renewal ? dialogButton(tone) : `flex-1 rounded-pill font-semibold text-white ${size === 'lg' ? 'min-h-12 text-[15px]' : 'h-[38px] text-[13px]'} ${
                 tone === 'danger' ? 'bg-danger-strong' : size === 'lg' ? 'bg-indigo' : 'bg-pink-deep'
               }`}
             />

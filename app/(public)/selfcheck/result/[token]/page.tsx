@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { claimDiagnosis } from '@/app/actions/diagnosis';
 import AutoClaim from '@/components/diagnosis/AutoClaim';
@@ -8,15 +8,17 @@ import DeleteDiagnosisResultDialog from '@/components/diagnosis/DeleteDiagnosisR
 import LeadForm from '@/components/diagnosis/LeadForm';
 import PendingClaimLink from '@/components/diagnosis/PendingClaimLink';
 import PrintButton from '@/components/diagnosis/PrintButton';
-import RadarChart from '@/components/diagnosis/RadarChart';
-import ScoreBar from '@/components/diagnosis/ScoreBar';
-import { siteConfig } from '@/data/site-config';
+import { buttonClass, ButtonLink, FOCUS } from '@/components/ui/Button';
+import { LogoMark } from '@/components/ui/Logo';
+import Notice from '@/components/ui/Notice';
+import ProgressBar from '@/components/ui/ProgressBar';
+import { phoneHref, siteConfig } from '@/data/site-config';
 import { DIAGNOSIS_AREAS, DIAGNOSIS_DISCLAIMER, DIAGNOSIS_TIER_LABELS, RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
 import { fill, RESULT_COPY } from '@/data/diagnosis/consent-copy';
 import { getDiagnosisDetail, getDiagnosisSummary, getMyDiagnosisResults } from '@/lib/supabase/diagnosis-queries';
 import { createClient } from '@/lib/db/server';
 
-export const metadata: Metadata = { title: '진단 결과 | 도형심리 역량진단' };
+export const metadata: Metadata = { title: '진단 결과 | 도형심리 무료 자가진단' };
 
 export default async function DiagnosisResultPage({
   params,
@@ -37,12 +39,10 @@ export default async function DiagnosisResultPage({
   // 없음·90일 파기·탈퇴·셀프 삭제·배포 때 일괄 삭제를 구분하지 않는다(정의서 4.4절, SC-RES-NOTFOUND-*).
   if (!summary) {
     return (
-      <div className="mx-auto flex max-w-[420px] flex-col items-center gap-3 px-6 py-16 text-center">
-        <p className="text-[15px] font-semibold text-n-9">{RESULT_COPY.notFoundTitle}</p>
-        <p className="text-[12.5px] text-n-6">{RESULT_COPY.notFoundDesc}</p>
-        <Link href="/selfcheck" className="mt-2 rounded-pill bg-pink-deep px-5 py-2 text-[13px] font-semibold text-white">
-          {RESULT_COPY.notFoundBtn}
-        </Link>
+      <div className="mx-auto flex max-w-[560px] flex-col items-center gap-4 px-5 py-16 text-center lg:py-[104px]">
+        <h1 className="break-keep text-title-m1 text-ink">{RESULT_COPY.notFoundTitle}</h1>
+        <p className="break-keep text-body text-ink-body">{RESULT_COPY.notFoundDesc}</p>
+        <ButtonLink href="/selfcheck">{RESULT_COPY.notFoundBtn}</ButtonLink>
       </div>
     );
   }
@@ -58,24 +58,25 @@ export default async function DiagnosisResultPage({
   // 로그인 + 다른 계정에 이미 귀속된 결과 — 상세는 절대 반환/렌더하지 않는다.
   if (user && summary.hasOwner && !summary.isOwnedByCaller) {
     return (
-      <div className="mx-auto flex max-w-[420px] flex-col gap-4 px-6 py-10">
+      <ResultShell>
         {isRecentSubmitter && <ClearSelfcheckDraft />}
         <ResultSummaryCard summary={summary} tierLabel={tierLabel} />
-        <ResultLinkNotice />
-        <GuestDeleteHelp />
-        <div className="rounded-lg border border-warning bg-warning/10 px-4 py-3.5 text-[12.5px] font-medium text-warning-strong">
-          이 진단 결과는 이미 다른 계정에 연결되어 있어요. 본인의 결과가 맞다면 고객센터로 문의해 주세요.
-        </div>
-      </div>
+        <ResultLinkNotice guest />
+        <Notice tone="caution">이 진단 결과는 이미 다른 계정에 연결되어 있어요. 본인의 결과가 맞다면 고객센터로 문의해 주세요.</Notice>
+        <Disclaimer />
+      </ResultShell>
     );
   }
 
   // 로그인 + 이 브라우저가 방금 제출한 토큰(httpOnly 쿠키 일치) + 아직 미귀속 → 확인 없이 귀속.
   if (user && !summary.hasOwner && isRecentSubmitter) {
     return (
-      <div className="mx-auto flex max-w-[420px] flex-col items-center gap-3 px-6 py-16 text-center">
+      <div className="mx-auto flex max-w-[560px] flex-col items-center gap-4 px-5 py-16 text-center lg:py-[104px]">
         <ClearSelfcheckDraft />
-        <p className="text-[13px] text-n-6">결과를 연결하는 중이에요...</p>
+        <h1 className="text-title-m2 text-ink">진단 결과</h1>
+        <p role="status" className="text-body text-ink-body">
+          결과를 연결하는 중이에요...
+        </p>
         <AutoClaim action={claimDiagnosis.bind(null, token)} />
       </div>
     );
@@ -99,101 +100,106 @@ export default async function DiagnosisResultPage({
   }
 
   return (
-    <div className="mx-auto flex max-w-[520px] flex-col gap-5 px-6 py-10">
+    <ResultShell>
       {isRecentSubmitter && <ClearSelfcheckDraft />}
       {claimDenied === '1' && (
-        <div className="rounded-md border border-warning bg-warning/10 px-3.5 py-3 text-[13px] font-medium text-warning-strong">
-          결과 연결에 실패했어요. 이미 다른 계정에 연결되어 있을 수 있어요.
-        </div>
+        <Notice tone="negative">결과를 계정에 연결하지 못했어요. 이미 다른 계정에 연결되어 있을 수 있어요.</Notice>
       )}
 
       <ResultSummaryCard summary={summary} tierLabel={tierLabel} />
-      <ResultLinkNotice />
-      {!detail && <GuestDeleteHelp />}
+      <ResultLinkNotice guest={!detail} />
 
       {showClaimPrompt && (
-        <div className="flex flex-col gap-2 rounded-lg border border-n-3 bg-n-1 p-4">
-          <p className="text-[12.5px] text-n-9">이 진단 결과가 본인 것이 맞나요? 내 계정에 연결하면 상세 결과를 볼 수 있어요.</p>
-          <p className="text-[12.5px] text-n-9">{RESULT_COPY.claimWarn}</p>
-          <form action={claimDiagnosis.bind(null, token)}>
-            <button type="submit" className="h-10 w-full rounded-pill bg-pink-deep text-[13px] font-semibold text-white">
+        <section className={`${PANEL} flex flex-col gap-3`}>
+          <h2 className="break-keep text-title-4 text-ink">이 진단 결과가 본인 것이 맞나요?</h2>
+          <p className="break-keep text-body text-ink-body">내 계정에 연결하면 자세한 결과를 볼 수 있어요. {RESULT_COPY.claimWarn}</p>
+          <form action={claimDiagnosis.bind(null, token)} className="mt-1 flex flex-col sm:flex-row">
+            <button type="submit" className={`cursor-pointer ${buttonClass()}`}>
               이 결과를 내 계정에 연결하기
             </button>
           </form>
-        </div>
+        </section>
       )}
 
       {detail ? (
         <DetailSection detail={detail} />
       ) : (
         !showClaimPrompt && (
-          <div className="print-hide flex flex-col gap-3 rounded-lg border border-warning bg-warning/10 p-4">
-            <p className="text-[12.5px] font-medium text-n-9">
-              영역별 상세, Radar 차트, 강점·보완 해석, PDF 저장은 로그인 후 확인할 수 있어요
+          <section className={`print-hide ${PANEL} flex flex-col gap-3`}>
+            <h2 className="break-keep text-title-4 text-ink">자세한 결과도 볼 수 있어요</h2>
+            <p className="break-keep text-body text-ink-body">
+              로그인하면 영역별 점수와 강점·보완 해석을 보고 PDF로 저장할 수 있어요.
             </p>
-            <div className="flex gap-2">
-              <Link
-                href={`/sign-in?redirect=${encodeURIComponent(`/selfcheck/result/${token}`)}`}
-                className="h-10 flex-1 rounded-pill border border-n-3 text-center text-[13px] font-medium leading-[38px] text-n-7"
-              >
-                로그인
-              </Link>
-              <PendingClaimLink
-                token={token}
-                className="flex h-10 flex-1 items-center justify-center rounded-pill bg-pink-deep text-[13px] font-semibold text-white"
-              >
+            <div className="mt-1 flex flex-col gap-2.5 sm:flex-row">
+              <ButtonLink href={`/sign-in?redirect=${encodeURIComponent(`/selfcheck/result/${token}`)}`}>로그인하고 자세히 보기</ButtonLink>
+              <PendingClaimLink token={token} className={buttonClass({ variant: 'secondary' })}>
                 회원가입
               </PendingClaimLink>
             </div>
-          </div>
+          </section>
         )
       )}
 
       {isInstructorCandidate && (
         <div className="print-hide">
-          <LeadForm
-            token={token}
-            prefillName={detail?.respondentName}
-            leadSuccess={leadSuccess === '1'}
-            leadError={leadError}
-          />
+          <LeadForm token={token} prefillName={detail?.respondentName} leadSuccess={leadSuccess === '1'} leadError={leadError} />
         </div>
       )}
 
-      <p className="print-hide text-[11px] text-n-6">{DIAGNOSIS_DISCLAIMER}</p>
+      <Disclaimer />
+
+      <div className="print-hide flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+        {detail && <PrintButton />}
+        <a href={phoneHref} className={buttonClass({ variant: 'secondary' })}>
+          전화로 물어보기
+        </a>
+        {detail && (
+          <ButtonLink href="/my?tab=diagnosis" variant="secondary">
+            내 강의실에서 다시 보기
+          </ButtonLink>
+        )}
+      </div>
 
       {deleteTarget && (
-        <div className="print-hide flex justify-center">
+        <div className="print-hide">
           <DeleteDiagnosisResultDialog
             token={token}
             hasLead={deleteTarget.hasLead}
             triggerLabel={RESULT_COPY.deleteBtn}
-            triggerClassName="flex min-h-12 w-full items-center justify-center rounded-pill border border-n-3 px-4 text-[14px] font-medium text-danger-strong"
+            triggerClassName={`inline-flex min-h-11 cursor-pointer items-center rounded-tag text-body-strong text-brand-700 hover:underline ${FOCUS}`}
           />
         </div>
       )}
+    </ResultShell>
+  );
+}
+
+const PANEL = 'rounded-panel border border-line bg-white p-5 lg:p-9';
+
+function ResultShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="bg-surface-subtle print:bg-white">
+      <div className="mx-auto flex max-w-[1000px] flex-col gap-4 px-5 pb-12 pt-8 lg:gap-6 lg:pb-[104px] lg:pt-14">
+        <h1 className="text-title-m1 text-ink lg:text-title-1">진단 결과</h1>
+        {children}
+      </div>
     </div>
   );
 }
 
-// 결과 링크 공개 범위 고지(제23조 제3항, 대표 결정 4 "안내만", 디자인 스펙 D3). 모든 열람자, 인쇄 제외, 닫기 없음.
-function ResultLinkNotice() {
+// 비임상·비자격판정 고지. 인쇄에도 남긴다.
+function Disclaimer() {
+  return <p className="break-keep text-body text-ink-body">{DIAGNOSIS_DISCLAIMER}</p>;
+}
+
+// 결과 링크 공개 범위 고지(제23조 제3항, 대표 결정 4, 디자인 스펙 D3). 놓치지 않게 추천 과정 바로 아래에 둔다. 인쇄 제외.
+// 비로그인·소유자가 아닌 열람자에게는 지우는 방법도 알린다(개인정보 점검 R-3, SC-RES-GUEST-DELETE-HELP).
+function ResultLinkNotice({ guest }: { guest: boolean }) {
   return (
-    <div className="print-hide flex items-start gap-2 rounded-md bg-info/10 px-3.5 py-3 text-[14px] text-n-8">
-      <span aria-hidden="true" className="font-semibold text-info-strong">
-        i
-      </span>
+    <div className="print-hide flex flex-col gap-2 break-keep rounded-card border border-brand-200 bg-brand-50 px-5 py-4 text-body text-ink">
       <p>{RESULT_COPY.linkNotice}</p>
+      {guest && <p>{fill(RESULT_COPY.guestDeleteHelp, { phone: siteConfig.phone, email: siteConfig.email })}</p>}
     </div>
-  );
-}
-
-// 비로그인·소유자가 아닌 열람자에게 지우는 방법을 알린다(제23조 제3항 비공개 선택 방법, 개인정보 점검 R-3). SC-RES-GUEST-DELETE-HELP.
-function GuestDeleteHelp() {
-  return (
-    <p className="print-hide px-1 text-[13px] text-n-7">
-      {fill(RESULT_COPY.guestDeleteHelp, { phone: siteConfig.phone, email: siteConfig.email })}
-    </p>
   );
 }
 
@@ -201,93 +207,72 @@ function ResultSummaryCard({
   summary,
   tierLabel,
 }: {
-  summary: Awaited<ReturnType<typeof getDiagnosisSummary>>;
+  summary: NonNullable<Awaited<ReturnType<typeof getDiagnosisSummary>>>;
   tierLabel: string;
 }) {
-  if (!summary) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-n-1 p-5">
-      <p className="text-[11.5px] text-n-6">추천 과정</p>
-      <p className="text-[17px] font-semibold text-n-9">{tierLabel}</p>
-      <p className="flex items-baseline gap-1.5">
-        <span className="text-[30px] font-semibold text-pink-ink">{Math.round(summary.totalScore)}</span>
-        <span className="text-[13px] text-n-6">/ 100점</span>
-      </p>
-      {summary.courseTitle && <p className="text-[13px] font-semibold text-n-9">{summary.courseTitle}</p>}
-      <p className="text-[11px] text-n-6">{DIAGNOSIS_DISCLAIMER}</p>
-      {summary.courseSlug ? (
-        <Link href={`/courses/${summary.courseSlug}`} className="print-hide mt-1 h-11 w-full rounded-pill bg-pink-deep text-center text-[13px] font-semibold leading-[44px] text-white">
-          {summary.ctaLabel ?? '과정 자세히 보기'}
-        </Link>
-      ) : (
-        <Link href="/guide#contact" className="print-hide mt-1 h-11 w-full rounded-pill bg-pink-deep text-center text-[13px] font-semibold leading-[44px] text-white">
-          문의하기
-        </Link>
-      )}
-    </div>
+    <section className={`${PANEL} flex items-stretch gap-8`}>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <p className="text-body-strong text-brand-700">추천 과정</p>
+        <h2 className="break-keep text-title-m2 text-ink lg:text-title-2">{summary.courseTitle ?? tierLabel}</h2>
+        {summary.courseTitle && <p className="break-keep text-body-lg text-ink-body">{tierLabel}</p>}
+        <p className="flex items-baseline gap-2">
+          <span className="text-title-m1 text-brand-700">{Math.round(summary.totalScore)}</span>
+          <span className="text-body text-ink-muted">/ 100점</span>
+        </p>
+        <div className="print-hide mt-1 flex w-full flex-col sm:w-auto">
+          {summary.courseSlug ? (
+            <ButtonLink href={`/courses/${summary.courseSlug}`}>{summary.ctaLabel ?? '과정 자세히 보기'}</ButtonLink>
+          ) : (
+            <ButtonLink href="/guide#contact">문의하기</ButtonLink>
+          )}
+        </div>
+      </div>
+      {/* 강좌 사진 등록 기능이 생기기 전까지 로고 무늬를 둔다. */}
+      <div aria-hidden="true" className="print-hide relative hidden min-h-[200px] w-[296px] shrink-0 overflow-hidden rounded-card bg-brand-100 md:block">
+        <LogoMark className="absolute -bottom-10 -right-8 h-[200px] w-[200px] overflow-visible text-brand-700 opacity-15" />
+      </div>
+    </section>
   );
 }
 
 function DetailSection({ detail }: { detail: NonNullable<Awaited<ReturnType<typeof getDiagnosisDetail>>> }) {
-  const scores: Record<string, number> = {
-    theory: detail.scoreTheory,
-    reading: detail.scoreReading,
-    analysis: detail.scoreAnalysis,
-    counseling: detail.scoreCounseling,
-    case_record: detail.scoreCaseRecord,
-    teaching: detail.scoreTeaching,
-  };
+  const areaOf = (dbKey: string) => DIAGNOSIS_AREAS.find((a) => a.dbKey === dbKey);
+  const cards = [
+    ...detail.strengthAreas.map((key) => ({ kind: '강점', color: 'text-positive-strong', area: areaOf(key), copy: areaOf(key)?.strengthCopy })),
+    ...detail.improvementAreas.map((key) => ({ kind: '보완', color: 'text-caution-strong', area: areaOf(key), copy: areaOf(key)?.improvementCopy })),
+  ].filter((c) => c.area);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2.5">
-        <p className="text-[14px] font-semibold text-n-9">6영역 점수</p>
-        {DIAGNOSIS_AREAS.map((area) => (
-          <ScoreBar key={area.code} label={area.name} value={scores[area.dbKey]} />
-        ))}
-      </div>
+    <>
+      <section className={PANEL}>
+        <h2 className="text-title-4 text-ink lg:text-title-3">6영역 점수</h2>
+        <dl className="mt-4 flex flex-col gap-4 lg:gap-5">
+          {DIAGNOSIS_AREAS.map((area) => (
+            <div key={area.code} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[190px_minmax(0,1fr)_64px] sm:gap-x-6">
+              <dt className="text-body-strong text-ink">{area.name}</dt>
+              <dd className="text-right text-body text-ink-body sm:order-last">{detail[area.scoreColumn]}점</dd>
+              <dd aria-hidden="true" className="max-sm:col-span-2">
+                <ProgressBar value={detail[area.scoreColumn]} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-      <div className="flex flex-col items-center gap-1">
-        <RadarChart labels={DIAGNOSIS_AREAS.map((a) => a.name)} values={DIAGNOSIS_AREAS.map((a) => scores[a.dbKey])} />
-        <p className="text-[10.5px] text-n-6">(스크린리더용) 위 Radar와 동일한 수치는 위 6영역 점수에 병기됨</p>
-      </div>
-
-      {detail.strengthAreas.length > 0 || detail.improvementAreas.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {detail.strengthAreas.map((code) => {
-            const area = DIAGNOSIS_AREAS.find((a) => a.dbKey === code);
-            if (!area) return null;
-            return (
-              <div key={`s-${code}`} className="flex items-start gap-2">
-                <span className="shrink-0 rounded-pill bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success-strong">강점</span>
-                <p className="text-[12.5px] text-n-7">
-                  <span className="font-semibold text-n-9">{area.name}</span> — {area.strengthCopy}
-                </p>
-              </div>
-            );
-          })}
-          {detail.improvementAreas.map((code) => {
-            const area = DIAGNOSIS_AREAS.find((a) => a.dbKey === code);
-            if (!area) return null;
-            return (
-              <div key={`i-${code}`} className="flex items-start gap-2">
-                <span className="shrink-0 rounded-pill bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning-strong">보완</span>
-                <p className="text-[12.5px] text-n-7">
-                  <span className="font-semibold text-n-9">{area.name}</span> — {area.improvementCopy}
-                </p>
-              </div>
-            );
-          })}
-        </div>
+      {cards.length > 0 ? (
+        <ul className="grid gap-4 md:grid-cols-2 lg:gap-6">
+          {cards.map(({ kind, color, area, copy }) => (
+            <li key={kind + area!.code} className="flex flex-col gap-1 rounded-panel border border-line bg-white p-5 lg:p-7">
+              <p className={`text-body-strong ${color}`}>{kind}</p>
+              <h3 className="break-keep text-title-4 text-ink">{area!.name}</h3>
+              <p className="break-keep text-body text-ink-body">{copy}</p>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <p className="text-[12.5px] text-n-6">전 영역이 고르게 나타납니다.</p>
+        <p className="text-body text-ink-body">전 영역이 고르게 나타납니다.</p>
       )}
-
-      <PrintButton />
-
-      <Link href="/my" className="print-hide text-center text-[12px] font-semibold text-pink-ink">
-        마이페이지에서 다시 보기
-      </Link>
-    </div>
+    </>
   );
 }

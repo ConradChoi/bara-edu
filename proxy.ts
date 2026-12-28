@@ -9,11 +9,18 @@ const ADMIN_ROUTE_PREFIX = '/admin';
 // 세션 쿠키를 쓰거나 지우는 응답은 공유 캐시(CDN)에 저장되면 다른 방문자에게 쿠키가 나갈 수 있다 — 항상 private, no-store.
 const NO_STORE = 'private, no-store';
 
+// /my의 메뉴(tab)만 함께 넘긴다. 다른 값은 개인정보가 섞일 수 있어 로그인 주소에 싣지 않는다.
+function returnPath({ pathname, searchParams }: Pick<URL, 'pathname' | 'searchParams'>): string {
+  const tab = pathname === '/my' ? searchParams.get('tab') : null;
+  return tab && /^[a-z-]{1,20}$/.test(tab) ? `/my?tab=${tab}` : pathname;
+}
+
 // ended: 관리자 세션이 12시간(max)·1시간 미사용(idle)으로 끝났을 때만. 로그인 화면이 이유별 안내를 고른다(기획서 4.9, 1.3 D3).
 function toSignIn(request: NextRequest, withRedirect: boolean, ended: 'max' | 'idle' | null = null): NextResponse {
   const url = request.nextUrl.clone();
   url.pathname = '/sign-in';
-  if (withRedirect) url.searchParams.set('redirect', request.nextUrl.pathname);
+  url.search = '';
+  if (withRedirect) url.searchParams.set('redirect', returnPath(request.nextUrl));
   if (ended) url.searchParams.set('ended', ended);
   return NextResponse.redirect(url);
 }
