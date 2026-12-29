@@ -80,23 +80,23 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
         </div>
       </div>
 
-      <div className="mx-auto flex h-[60px] max-w-[1248px] items-center justify-between px-5 lg:h-[92px] lg:px-6">
-        <Link href="/" className={`inline-flex min-h-11 shrink-0 items-center rounded-tag ${FOCUS}`}>
+      <div className="mx-auto flex h-[60px] max-w-[1248px] items-center justify-between px-5 lg:grid lg:h-[92px] lg:grid-cols-[1fr_minmax(0,480px)_1fr] lg:gap-6 lg:px-6">
+        <Link href="/" className={`inline-flex min-h-11 shrink-0 items-center rounded-tag lg:justify-self-start ${FOCUS}`}>
           <Logo />
         </Link>
-        <div className="hidden w-full max-w-[480px] lg:mx-6 lg:block">
+        <div className="hidden lg:block">
           <SearchForm placeholder="배우고 싶은 강좌를 검색해 보세요" />
         </div>
-        <div className="-mr-2 flex shrink-0 items-center lg:mr-0">
+        {/* PC의 「내 강의실」은 메뉴 줄 오른쪽 끝에 있다 */}
+        <div className="-mr-2 flex shrink-0 items-center lg:hidden">
           <Link
             href="/my"
             aria-label="내 강의실"
-            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-tag text-button text-ink hover:text-brand-700 ${FOCUS}`}
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-tag text-ink hover:text-brand-700 ${FOCUS}`}
           >
-            <UserIcon className="h-[26px] w-[26px] lg:h-6 lg:w-6" />
-            <span className="hidden lg:inline">내 강의실</span>
+            <UserIcon className="h-[26px] w-[26px]" />
           </Link>
-          <div className="lg:hidden">
+          <div>
             <MenuButton
               label="메뉴"
               look="icon"
@@ -181,6 +181,10 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
         </Link>
         <Link href="/guide" className={NAV_LINK}>
           이용 안내
+        </Link>
+        <Link href="/my" className={`ml-auto gap-2 ${NAV_LINK}`}>
+          <UserIcon className="h-6 w-6" />
+          내 강의실
         </Link>
       </nav>
     </header>

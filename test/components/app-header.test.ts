@@ -59,3 +59,10 @@ test('이용 안내와 고객센터 링크가 이용 안내 화면으로 간다'
     expect(out).toContain('href="/guide#contact"');
   }
 });
+
+test('PC의 「내 강의실」은 주 메뉴 줄의 맨 끝에 있다', async () => {
+  for (const kind of ['public', 'user'] as const) {
+    const nav = (await html(kind)).split('aria-label="주 메뉴"')[1];
+    expect(nav).toMatch(/href="\/my"[^>]*>(?:(?!<a ).)*내 강의실<\/a><\/nav>/);
+  }
+});
