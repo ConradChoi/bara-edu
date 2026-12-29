@@ -1,15 +1,10 @@
 import { changePassword, deleteContactInfo, updateContactInfo, withdraw } from '@/app/actions/account';
-import PhotoField from '@/components/enrollment/PhotoField';
+import ContactForm from '@/components/mypage/ContactForm';
 import PasswordChangeForm from '@/components/mypage/PasswordChangeForm';
 import { CARD } from '@/components/mypage/styles';
 import WithdrawForm from '@/components/mypage/WithdrawForm';
 import { buttonClass, FOCUS } from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import ChoiceField from '@/components/ui/ChoiceField';
-import ConsentNotice from '@/components/ui/ConsentNotice';
-import SubmitButton from '@/components/ui/SubmitButton';
-import TextField from '@/components/ui/TextField';
-import { CONTACT_CONSENT } from '@/data/consent-copy';
 import { WITHDRAW_NOTE } from '@/data/diagnosis/consent-copy';
 import { phoneHref, siteConfig } from '@/data/site-config';
 
@@ -19,14 +14,12 @@ export default function ProfileSection({
   phone,
   address,
   hasPhoto,
-  photoError,
 }: {
   name: string;
   email: string;
   phone: string | null;
   address: string | null;
   hasPhoto: boolean;
-  photoError?: string;
 }) {
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
@@ -58,19 +51,8 @@ export default function ProfileSection({
         <p className="mt-1 break-keep text-body text-ink-body">
           수강 신청할 때 적은 주소와 자격증용 사진이에요. 바꾸면 다음 신청부터 쓰여요.
         </p>
-        <form action={updateContactInfo} className="mt-4 flex max-w-[560px] flex-col gap-5">
-          <TextField id="address" name="address" label="주소" defaultValue={address ?? ''} autoComplete="street-address" />
-          <PhotoField hasPhoto={hasPhoto} optional serverError={photoError} />
-          {!address && !hasPhoto && (
-            <div className="flex flex-col">
-              <ChoiceField type="checkbox" name="agreeContact" aria-describedby="contact-consent" required>
-                개인정보 수집·이용에 동의해요 (필수)
-              </ChoiceField>
-              <ConsentNotice id="contact-consent" items={CONTACT_CONSENT} />
-            </div>
-          )}
-          <SubmitButton pendingLabel="저장하는 중이에요">저장하기</SubmitButton>
-        </form>
+        {/* 저장하거나 지워 값이 바뀌면 칸을 저장된 값으로 다시 시작한다(지운 주소가 칸에 남지 않게). */}
+        <ContactForm key={address ?? ''} action={updateContactInfo} address={address} hasPhoto={hasPhoto} />
         {(address || hasPhoto) && (
           <div className="mt-6 flex flex-col items-start gap-3 border-t border-line pt-5">
             <p className="break-keep text-body text-ink-body">더 필요하지 않으면 저장된 주소와 사진을 지울 수 있어요.</p>

@@ -6,9 +6,9 @@ import DiagnosisList from '@/components/mypage/DiagnosisList';
 import MyCourses from '@/components/mypage/MyCourses';
 import MyMenu, { resolveMyTab } from '@/components/mypage/MyMenu';
 import ProfileSection from '@/components/mypage/ProfileSection';
+import SettingsNotice from '@/components/mypage/SettingsNotice';
 import Notice from '@/components/ui/Notice';
 import { createClient } from '@/lib/db/server';
-import { PHOTO_MESSAGES } from '@/lib/photo-rules';
 import { getLearningOverview, getMyCertificatesWithCourse } from '@/lib/supabase/classroom-queries';
 import { getMyDiagnosisResults } from '@/lib/supabase/diagnosis-queries';
 import { getMyEnrollments } from '@/lib/supabase/queries';
@@ -24,9 +24,6 @@ const SETTINGS_SUCCESS_MESSAGE: Record<string, string> = {
 const SETTINGS_ERROR_MESSAGE: Record<string, string> = {
   'password-validation': '새 비밀번호는 8자 이상 200자 이하여야 하고, 확인 칸과 같아야 해요.',
   'current-password-wrong': '현재 비밀번호가 맞지 않아요.',
-  ...PHOTO_MESSAGES,
-  'contact-consent': '주소와 사진을 저장하려면 개인정보 수집·이용에 동의해 주세요.',
-  'photo-failed': '사진을 저장하는 곳에 문제가 생겨 올리지 못했어요. 잠시 후 다시 시도해 주세요.',
   'contact-delete-failed': '지우지 못했어요. 주소와 사진은 그대로 있어요. 잠시 후 다시 시도해 주세요.',
   failed: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
 };
@@ -87,10 +84,12 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<S
             {withdrawNotice.desc && <p className="mt-1">{withdrawNotice.desc}</p>}
           </Notice>
         )}
-        {settingsSuccess && SETTINGS_SUCCESS_MESSAGE[settingsSuccess] && (
-          <Notice tone="positive">{SETTINGS_SUCCESS_MESSAGE[settingsSuccess]}</Notice>
-        )}
-        {settingsError && <Notice tone="negative">{SETTINGS_ERROR_MESSAGE[settingsError] ?? SETTINGS_ERROR_MESSAGE.failed}</Notice>}
+        <SettingsNotice>
+          {settingsSuccess && SETTINGS_SUCCESS_MESSAGE[settingsSuccess] && (
+            <Notice tone="positive">{SETTINGS_SUCCESS_MESSAGE[settingsSuccess]}</Notice>
+          )}
+          {settingsError && <Notice tone="negative">{SETTINGS_ERROR_MESSAGE[settingsError] ?? SETTINGS_ERROR_MESSAGE.failed}</Notice>}
+        </SettingsNotice>
 
         {current === 'courses' && <CoursesTab userId={user.id} />}
         {current === 'applications' && <ApplicationList enrollments={await getMyEnrollments(user.id)} />}
@@ -105,7 +104,6 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<S
             phone={profile?.phone ?? null}
             address={profile?.address ?? null}
             hasPhoto={Boolean(profile?.photo_path)}
-            photoError={settingsError?.startsWith('photo-') ? SETTINGS_ERROR_MESSAGE[settingsError] : undefined}
           />
         )}
       </div>

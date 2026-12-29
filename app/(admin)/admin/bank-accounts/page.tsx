@@ -29,7 +29,7 @@ export default async function AdminBankAccountsPage({
   const search = await searchParams;
   const accounts = await getBankAccounts();
 
-  const message = Object.keys(SUCCESS_MESSAGE).find((key) => search[key]);
+  const message = search.success && SUCCESS_MESSAGE[search.success];
   const errorMessage = search.error && ERROR_MESSAGE[search.error];
 
   return (
@@ -43,7 +43,7 @@ export default async function AdminBankAccountsPage({
 
       {message && (
         <div className="rounded-md border border-success bg-success/10 px-3.5 py-3 text-[13px] font-medium text-success-strong">
-          {SUCCESS_MESSAGE[message]}
+          {message}
         </div>
       )}
       {errorMessage && (
@@ -58,7 +58,7 @@ export default async function AdminBankAccountsPage({
         <ul className="flex flex-col gap-3">
           {accounts.map((account) => (
             <li key={account.id} className="rounded-lg border border-n-3 bg-n-0 p-4">
-              <form action={updateBankAccount.bind(null, account.id)} className="grid grid-cols-3 gap-2">
+              <form id={`account-${account.id}`} action={updateBankAccount.bind(null, account.id)} className="grid grid-cols-3 gap-2">
                 <label className="flex flex-col gap-1 text-[12px] text-n-7">
                   은행명
                   <input
@@ -85,21 +85,22 @@ export default async function AdminBankAccountsPage({
                     className="h-9 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]"
                   />
                 </label>
-                <div className="col-span-3 mt-1 flex justify-end gap-1.5">
-                  <button type="submit" className="rounded-pill border border-n-3 px-2.5 py-1 text-[11.5px] text-n-7">
-                    저장
-                  </button>
-                  <ConfirmDialog
-                    triggerLabel="삭제"
-                    triggerClassName="rounded-pill border border-danger px-2.5 py-1 text-[11.5px] text-danger-strong"
-                    title="계좌를 삭제할까요?"
-                    description="삭제하면 신청 확인 화면에 더 이상 노출되지 않아요."
-                    confirmLabel="삭제"
-                    tone="danger"
-                    action={deleteBankAccount.bind(null, account.id)}
-                  />
-                </div>
               </form>
+              {/* 삭제 확인 창에도 폼이 있어 수정 폼 밖에 둔다(폼 안에 폼은 허용되지 않는다). */}
+              <div className="mt-3 flex justify-end gap-1.5">
+                <button type="submit" form={`account-${account.id}`} className="rounded-pill border border-n-3 px-2.5 py-1 text-[11.5px] text-n-7">
+                  저장
+                </button>
+                <ConfirmDialog
+                  triggerLabel="삭제"
+                  triggerClassName="rounded-pill border border-danger px-2.5 py-1 text-[11.5px] text-danger-strong"
+                  title="계좌를 삭제할까요?"
+                  description="삭제하면 신청 확인 화면에 더 이상 노출되지 않아요."
+                  confirmLabel="삭제"
+                  tone="danger"
+                  action={deleteBankAccount.bind(null, account.id)}
+                />
+              </div>
             </li>
           ))}
         </ul>

@@ -38,6 +38,8 @@ vi.mock('@/lib/db/api', () => ({ apiFetch: (path: string, init: Init) => apiFetc
 
 const store = { get: vi.fn(() => ({ value: 'tok' })), set: vi.fn(), delete: vi.fn() };
 vi.mock('next/headers', () => ({ cookies: async () => store, headers: async () => ({ get: () => null }) }));
+const refresh = vi.fn();
+vi.mock('next/cache', () => ({ refresh: () => refresh() }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT:${to}`);
@@ -117,7 +119,7 @@ test('withdraw: API 실패(500)·연결 예외 → /my?withdrawError=failed, 쿠
 });
 
 test('사진 업로드 6MB → 기존 오류 문구', async () => {
-  expect(await run(updateContactInfo(form({ photo: jpeg(6 * 1024 * 1024) })))).toBe('REDIRECT:/my?settingsError=photo-too-large');
+  expect(await updateContactInfo(null, form({ photo: jpeg(6 * 1024 * 1024) }))).toEqual({ error: 'photo-too-large', repickPhoto: false });
   expect(calls.map((c) => c.label)).not.toContain('/v1/storage/member-photos');
   expect(await uploadMemberPhoto(jpeg(6 * 1024 * 1024))).toEqual({ error: 'too-large' });
   expect(calls.map((c) => c.label)).not.toContain('/v1/storage/member-photos');
@@ -126,7 +128,7 @@ test('사진 업로드 6MB → 기존 오류 문구', async () => {
 test('사진 업로드: GIF·임의 바이트는 거부하고 보내지 않는다', async () => {
   const gif = new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0, 0, 0, 0, 0, 0, 0, 0])], 'a.gif');
   expect(await uploadMemberPhoto(gif)).toEqual({ error: 'invalid' });
-  expect(await run(updateContactInfo(form({ photo: gif })))).toBe('REDIRECT:/my?settingsError=photo-invalid');
+  expect(await updateContactInfo(null, form({ photo: gif }))).toEqual({ error: 'photo-invalid', repickPhoto: false });
   expect(calls.map((c) => c.label)).not.toContain('/v1/storage/member-photos');
 });
 
@@ -145,7 +147,7 @@ test('사진 업로드: fileName=photo, 감지한 contentType, base64 본문으�
 test('사진 업로드 실패 → 사진 저장 실패 문구(photo-failed)', async () => {
   failAt = '/v1/storage/member-photos';
   expect(await uploadMemberPhoto(jpeg(16))).toEqual({ error: 'failed' });
-  expect(await run(updateContactInfo(form({ photo: jpeg(16) })))).toBe('REDIRECT:/my?settingsError=photo-failed');
+  expect(await updateContactInfo(null, form({ photo: jpeg(16) }))).toEqual({ error: 'photo-failed', repickPhoto: true });
 });
 
 test('서명 URL·삭제: 성공 값과 실패 시 null/false', async () => {
@@ -180,9 +182,22 @@ test('사진 업로드: API가 사진으로 읽지 못하면(400) 다른 사진�
 
 test('내 정보: 저장된 주소·사진이 없는 회원이 새로 적을 때는 동의가 있어야 저장한다', async () => {
   photoPath = address = null;
-  expect(await run(updateContactInfo(form({ address: '새 주소', photo: jpeg(16) })))).toBe('REDIRECT:/my?settingsError=contact-consent');
+  expect(await updateContactInfo(null, form({ address: '새 주소', photo: jpeg(16) }))).toEqual({ error: 'contact-consent', repickPhoto: true });
   expect(steps()).not.toContain('update:profiles');
   expect(steps()).not.toContain('/v1/storage/member-photos');
-  expect(await run(updateContactInfo(form({ address: '새 주소', agreeContact: 'on' })))).toBe('REDIRECT:/my?settingsSuccess=contact');
+  expect(await run(updateContactInfo(null, form({ address: '새 주소', agreeContact: 'on' })))).toBe('REDIRECT:/my?settingsSuccess=contact');
   expect(steps()).toContain('update:profiles');
+});
+
+test('내 정보: 오류는 화면 이동 없이 돌려준다. 동의 칸이 필요할 때만 화면을 새로 받는다', async () => {
+  refresh.mockClear();
+  failAt = 'update:profiles';
+  expect(await updateContactInfo(null, form({ address: '새 주소' }))).toEqual({ error: 'failed', repickPhoto: false });
+  failAt = 'select:profiles';
+  expect(await updateContactInfo(null, form({ address: '새 주소' }))).toEqual({ error: 'failed' });
+  expect(refresh).not.toHaveBeenCalled();
+  failAt = null;
+  photoPath = address = null;
+  expect(await updateContactInfo(null, form({ address: '새 주소' }))).toEqual({ error: 'contact-consent', repickPhoto: false });
+  expect(refresh).toHaveBeenCalledTimes(1);
 });

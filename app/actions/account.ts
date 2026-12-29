@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/db/server';
@@ -11,6 +12,9 @@ import { RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
 import { LIMITS } from '@/lib/form-messages';
 
 const PHOTO_ERROR = { 'too-large': 'photo-too-large', invalid: 'photo-invalid', failed: 'photo-failed' } as const;
+
+// repickPhoto: 고른 사진은 제출이 끝나면 브라우저에서 비워진다. 사진 문제가 아닌 오류에서도 다시 고르라고 알린다.
+export type ContactState = { repickPhoto?: boolean; error: 'contact-consent' | 'failed' | (typeof PHOTO_ERROR)[keyof typeof PHOTO_ERROR] } | null;
 
 // 회원 탈퇴 (flows.md Q10~Q12, bara-edu-lms.legal-privacy.md 제3조 2항)
 // Q12: 진행 중인 강좌가 있으면 차단.
@@ -73,7 +77,8 @@ export async function changePassword(formData: FormData) {
 // applyToCourse()와 동일한 검증(사진 매직바이트 확인, 5MB 제한, 고정 경로 업로드 —
 // lib/db/storage.ts의 uploadMemberPhoto)을 그대로 재사용한다 — 두 곳 다 같은 profiles.address/photo_path를 다루므로 검증이
 // 어긋나면 한쪽만 느슨해지는 문제가 생긴다.
-export async function updateContactInfo(formData: FormData) {
+// 오류는 화면 이동 없이 돌려준다 — 적은 주소가 남아야 한다.
+export async function updateContactInfo(_prev: ContactState, formData: FormData): Promise<ContactState> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -81,19 +86,23 @@ export async function updateContactInfo(formData: FormData) {
   if (!user) redirect('/sign-in');
 
   const { data: profile } = await supabase.from('profiles').select('address, photo_path').eq('id', user.id).maybeSingle();
-  if (!profile) redirect('/my?settingsError=failed');
+  if (!profile) return { error: 'failed' };
 
   const addressInput = (formData.get('address') as string | null)?.trim();
   const finalAddress = addressInput || profile.address;
 
   const photoFile = formData.get('photo') as File | null;
   let photoPath = profile.photo_path;
+  const repickPhoto = Boolean(photoFile?.size);
   // 저장된 값이 없으면 새로 받는 것이라 동의가 필요하다(있던 값을 바꾸는 것은 신청 때 받은 동의로 충분하다).
   const isNew = !profile.address && !profile.photo_path && (addressInput || photoFile?.size);
-  if (isNew && formData.get('agreeContact') !== 'on') redirect('/my?settingsError=contact-consent');
+  if (isNew && formData.get('agreeContact') !== 'on') {
+    refresh(); // 다른 창에서 지운 뒤라면 이 화면에 동의 칸이 없다. 새로 받아 보여 준다.
+    return { error: 'contact-consent', repickPhoto };
+  }
   if (photoFile && photoFile.size > 0) {
     const uploaded = await uploadMemberPhoto(photoFile);
-    if ('error' in uploaded) redirect(`/my?settingsError=${PHOTO_ERROR[uploaded.error]}`);
+    if ('error' in uploaded) return { error: PHOTO_ERROR[uploaded.error], repickPhoto: uploaded.error === 'failed' };
     photoPath = uploaded.path;
   }
 
@@ -102,7 +111,7 @@ export async function updateContactInfo(formData: FormData) {
   }
 
   const { error } = await supabase.from('profiles').update({ address: finalAddress, photo_path: photoPath }).eq('id', user.id);
-  if (error) redirect('/my?settingsError=failed');
+  if (error) return { error: 'failed', repickPhoto };
 
   redirect('/my?settingsSuccess=contact');
 }

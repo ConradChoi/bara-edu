@@ -14,6 +14,8 @@ const profileQuery = { select: () => profileQuery, eq: () => profileQuery, maybe
 vi.mock('@/lib/db/server', () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u1', email: 'a@b.kr' } }, error: null }) }, from: () => profileQuery }),
 }));
+let search = '';
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(search) }));
 vi.mock('@/app/actions/account', () => ({ changePassword: async () => {}, updateContactInfo: async () => {}, withdraw: async () => {} }));
 vi.mock('@/app/actions/diagnosis', () => ({ deleteMyDiagnosisResult: async () => {} }));
 vi.mock('@/components/mypage/WithdrawForm', () => ({ default: () => null }));
@@ -70,4 +72,12 @@ test('행마다 지우기 대화상자: 날짜 포함 접근성 이름, 그대�
 
 test('탈퇴 안내에 자가진단 기록 파기(SC-WD-NOTE)', async () => {
   expect(await render({ tab: 'edit-info' })).toContain(WITHDRAW_NOTE);
+});
+
+test('설정 결과 안내는 주소에 값이 있는 동안만 보인다', async () => {
+  search = 'settingsSuccess=contact';
+  expect(await render({ settingsSuccess: 'contact' })).toContain('주소와 사진을 저장했어요.');
+  search = 'tab=profile'; // 새 오류가 나서 폼이 주소의 값을 지운 뒤
+  expect(await render({ settingsSuccess: 'contact' })).not.toContain('주소와 사진을 저장했어요.');
+  search = '';
 });
