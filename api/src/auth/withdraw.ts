@@ -9,6 +9,12 @@ import { clearUserMfaIn, lockUserMfaIn } from './mfa.js';
 // 학습 이력 파기 대상(회원 본인 행만). 거래(enrollments)·수료(certificates)는 법정 보존이라 지우지 않는다.
 const DELETE_TABLES = ['progress', 'quiz_submissions', 'assignment_submissions', 'course_exam_submissions', 'course_exam_attempt_resets'];
 
+// 진단 결과를 profiles보다 먼저 잠근다: 문의 접수(submit_diagnosis_lead)와 diagnosis.claim이 결과 -> profiles(FK) 순서라 같은 방향이어야
+// 서로 기다리지 않는다. 접수 중인 문의는 끝나기를 기다렸다가 deleteDiagnosisIn이 함께 지운다.
+export async function lockDiagnosisIn(tx: Tx, userId: string): Promise<void> {
+  await tx.query('select 1 from diagnosis_results where user_id = $1 order by id for update', [userId]);
+}
+
 // 회원의 자가진단 결과(응답은 FK cascade)와 강사과정 문의를 지운다. 탈퇴와 관리자 삭제가 함께 쓴다.
 // 로그아웃한 채 낸 문의는 회원 번호 없이 결과에만 이어져 있으므로 결과보다 먼저 지운다.
 export async function deleteDiagnosisIn(tx: Tx, userId: string): Promise<void> {
@@ -53,8 +59,10 @@ export async function withdrawAccount(pool: pg.Pool, userId: string, input: With
     const locked = await tx.query('select 1 from auth.users where id = $1 for update', [userId]);
     if (locked.rowCount === 0) return 'not_found';
 
-    // 락 순서: 사용자 -> mfa_* -> profiles. 지우는 것은 진행 중 수강 확인 뒤(그 전에 끝나면 이 트랜잭션은 아무것도 바꾸지 않고 커밋된다).
+    // 락 순서: 사용자 -> mfa_* -> 진단 결과 -> profiles. 지우는 것은 진행 중 수강 확인 뒤(그 전에 끝나면 이 트랜잭션은 아무것도 바꾸지 않고 커밋된다).
     await lockUserMfaIn(tx, userId);
+
+    await lockDiagnosisIn(tx, userId);
 
     // 프로필 행을 잠가 둔다: enrollments.apply가 profiles를 FOR SHARE로 읽으므로, 이미 신청이 진행 중이면 그 커밋을 기다린 뒤
     // 아래 진행 중 수강 확인에 그 신청이 보이고, 반대로 탈퇴가 먼저면 신청이 탈퇴 후 상태(inactive)를 본다.

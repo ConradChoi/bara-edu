@@ -198,7 +198,7 @@ test('학습자·비회원 역할은 결과를 직접 insert·delete할 수 없�
 // ---------------- C2 셀프 삭제(동의 철회) ----------------
 
 const del = (token: string, deleteLeads: boolean, who?: string) => rpc('delete_my_diagnosis_result', { p_token: token, p_delete_leads: deleteLeads }, who);
-const lead = async (resultId: string, userId: string | null, name: string) =>
+const lead = async (resultId: string | null, userId: string | null, name: string) =>
   (await q("insert into diagnosis_leads (result_id, user_id, name, contact, consent_contact) values ($1, $2, $3, 'c', true) returning id", [resultId, userId, name]))[0].id as string;
 const leadRow = async (id: string) => (await q('select result_id from diagnosis_leads where id = $1', [id]))[0];
 
@@ -313,4 +313,85 @@ test('셀프 삭제 + 귀속 연동: 비회원 때 낸 문의는 claim 뒤 has_l
   expect((await del(d.access_token, true, 'me')).json()).toEqual({ data: true });
   expect(await leadRow(guestLead)).toBeUndefined();
   expect(await leadRow(otherLead)).toEqual({ result_id: otherId });
+});
+
+// ---------------- 로그아웃한 채 낸 문의를 결과 주인과 잇기(2026-12-29) ----------------
+
+const LEAD_PATCH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'db', 'patches', '2026-12-29-lead-owner-link.sql');
+let contactNo = 0;
+const candidate = async (who?: string) => {
+  const d = await submit(who);
+  await q("update diagnosis_results set recommended_tier = 'instructor_candidate' where access_token = $1", [d.access_token]);
+  return { token: d.access_token, id: (await rowOf(d.access_token)).id as string };
+};
+const sendLead = async (token: string, who?: string) => {
+  const r = await rpc('submit_diagnosis_lead', { p_token: token, p_name: '문의자', p_contact: `lead-${++contactNo}`, p_message: null, p_consent_contact: true }, who);
+  return { r, id: r.json().data as string };
+};
+const leadUser = async (id: string) => (await q('select user_id from diagnosis_leads where id = $1', [id]))[0]?.user_id;
+
+test('문의 접수: 로그인했으면 본인, 로그아웃이면 결과 주인, 비회원 결과면 회원 없음', async () => {
+  const mine = await candidate('me');
+  const guest = await candidate();
+  expect(await leadUser((await sendLead(mine.token, 'me')).id)).toBe(users.me.id);
+  expect(await leadUser((await sendLead(mine.token)).id)).toBe(users.me.id);
+  expect(await leadUser((await sendLead(mine.token, 'other')).id)).toBe(users.other.id);
+  expect(await leadUser((await sendLead(guest.token)).id)).toBeNull();
+});
+
+test('기록 지우기: 로그아웃한 채 낸 문의도 목록에 잡히고 함께 지워진다. 다른 회원이 낸 문의는 남는다', async () => {
+  const d = await candidate('me');
+  const guest = await sendLead(d.token);
+  const other = await sendLead(d.token, 'other');
+  const mine = (await rpc('get_my_diagnosis_results', {}, 'me')).json().data as { access_token: string; has_lead: boolean }[];
+  expect(mine.find((x) => x.access_token === d.token)!.has_lead).toBe(true);
+  expect((await del(d.token, true, 'me')).json()).toEqual({ data: true });
+  expect(await leadRow(guest.id)).toBeUndefined();
+  expect(await leadRow(other.id)).toEqual({ result_id: null });
+});
+
+test('기록 지우기에서 문의를 남기면 회원 번호가 유지된다(탈퇴할 때 지울 수 있다)', async () => {
+  const d = await candidate('me');
+  const guest = await sendLead(d.token);
+  await del(d.token, false, 'me');
+  expect(await leadRow(guest.id)).toEqual({ result_id: null });
+  expect(await leadUser(guest.id)).toBe(users.me.id);
+});
+
+test('결과를 지우는 중에 들어온 문의는 기다렸다가 거절되어 남지 않는다', async () => {
+  const d = await candidate('me');
+  const c = await ctx.adminPool.connect();
+  try {
+    await c.query('begin');
+    await c.query('select 1 from diagnosis_results where id = $1 for update', [d.id]);
+    let done = false;
+    const pending = sendLead(d.token).then((x) => {
+      done = true;
+      return x;
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(done).toBe(false);
+    await c.query('delete from diagnosis_results where id = $1', [d.id]);
+    await c.query('commit');
+    expect((await pending).r.json().error.message).toBe('result not found');
+    expect(await q('select 1 from diagnosis_leads where contact = $1', [`lead-${contactNo}`])).toEqual([]);
+  } finally {
+    await c.query('rollback');
+    c.release();
+  }
+});
+
+test('패치: 02-schema.sql과 같고, 이미 접수된 문의를 결과 주인과 이으며, 두 번 적용해도 같다', async () => {
+  const patch = await readFile(LEAD_PATCH, 'utf8');
+  const schema = await readFile(path.join(path.dirname(LEAD_PATCH), '..', '02-schema.sql'), 'utf8');
+  expect(block(patch, 'submit_diagnosis_lead')).toBe(block(schema, 'submit_diagnosis_lead'));
+  const mine = await candidate('me');
+  const guest = await candidate();
+  const [a, b, c, e] = [await lead(mine.id, null, 'p1'), await lead(mine.id, users.other.id, 'p2'), await lead(guest.id, null, 'p3'), await lead(null, null, 'p4')];
+  for (let i = 0; i < 2; i++) {
+    await q(`begin; set local role bara_edu_service; ${patch}; commit;`);
+    expect([await leadUser(a), await leadUser(b), await leadUser(c), await leadUser(e)]).toEqual([users.me.id, users.other.id, null, null]);
+  }
+  const acl = await q("select has_function_privilege('bara_edu_anon', p.oid, 'execute') a, has_function_privilege('bara_edu_authenticated', p.oid, 'execute') u, proowner::regrole::text o from pg_proc p where proname = 'submit_diagnosis_lead'");
+  expect(acl).toEqual([{ a: true, u: true, o: 'bara_edu_service' }]);
 });

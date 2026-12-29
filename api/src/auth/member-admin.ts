@@ -4,7 +4,7 @@ import { memoHasPii } from '../ops/admin-profile.js';
 import type { Storage } from '../storage/storage.js';
 import { LogFailed, lockUserMfaIn } from './mfa.js';
 import { lockUserSignupIn } from './tokens.js';
-import { deleteDiagnosisIn } from './withdraw.js';
+import { deleteDiagnosisIn, lockDiagnosisIn } from './withdraw.js';
 
 // 관리자의 회원 숨기기·삭제. 계약: docs/02-design/features/bara-edu-lms.admin-member-hide-delete.md
 
@@ -53,11 +53,12 @@ export async function deleteMember(
   const { adminId, memberId, reason, memo, ip } = input;
   try {
     return await withService(pool, async (tx) => {
-      // 락 순서는 탈퇴(withdraw.ts)와 같다: 토큰 -> 가입 시도 -> 사용자 -> mfa_* -> profiles
+      // 락 순서는 탈퇴(withdraw.ts)와 같다: 토큰 -> 가입 시도 -> 사용자 -> mfa_* -> 진단 결과 -> profiles
       await lockUserSignupIn(tx, memberId);
       const u = await tx.query('select 1 from auth.users where id = $1 for update', [memberId]);
       if (u.rowCount === 0) return 'not_found';
       await lockUserMfaIn(tx, memberId);
+      await lockDiagnosisIn(tx, memberId);
       // 프로필 잠금 뒤에 신청을 확인한다: 진행 중인 신청(enrollments.apply의 공유 잠금)이 끝나기를 기다렸다가 본다
       const p = await tx.query<{ role: string }>('select role from profiles where id = $1 for update', [memberId]);
       if (p.rows[0]?.role === 'admin') return 'target_is_admin';

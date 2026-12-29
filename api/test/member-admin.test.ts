@@ -219,3 +219,26 @@ test('패치는 02-schema.sql과 같고, 두 번 적용해도 숨김 상태가 �
   expect(await hiddenAt(m.id)).not.toBeNull();
   expect(await q("select conname from pg_constraint where conrelid = 'admin_access_logs'::regclass and contype = 'f'")).toHaveLength(1);
 });
+
+test('삭제: 접수 중인 문의를 기다렸다가 함께 지운다(서로 기다리다 실패하지 않는다)', async () => {
+  const a = await newUser();
+  const [r] = await q(
+    `insert into diagnosis_results (user_id, learning_experience, age_confirmed, version, score_theory, score_reading, score_analysis, score_counseling, score_case_record, score_teaching, total_score, recommended_tier, consent_privacy, sensitive_consent_version, sensitive_consented_at)
+     select $1, (enum_range(null::diagnosis_experience))[1], true, 'v1', 1,2,3,4,5,6, 10, (enum_range(null::diagnosis_tier))[1], true, 'sc-v1', now() returning id`,
+    [a.id],
+  );
+  const c = await ctx.adminPool.connect();
+  try {
+    await c.query('begin');
+    await c.query('select 1 from diagnosis_results where id = $1 for share', [r.id]); // submit_diagnosis_lead와 같은 잠금
+    const pending = post(a.id, 'delete', { reason: 'spam' });
+    await new Promise((ok) => setTimeout(ok, 500));
+    await c.query("insert into diagnosis_leads (result_id, user_id, name, contact, consent_contact) values ($1, $2, 'race-lead', 'g', true)", [r.id, a.id]);
+    await c.query('commit');
+    expect((await pending).statusCode).toBe(200);
+    expect(await q("select 1 from diagnosis_leads where name = 'race-lead'")).toEqual([]);
+  } finally {
+    await c.query('rollback');
+    c.release();
+  }
+});

@@ -139,6 +139,7 @@ test('탈퇴: 진행 중 수강(입금 대기·미수료 승인)이 있으면 40
   await q("insert into enrollments (user_id, course_id, status) values ($1,$2,'approved')", [approved.id, c2.id]);
   await q('insert into progress (user_id, lesson_id, completed_at) values ($1,$2,now())', [approved.id, c2.lessons[0]]);
   await seed(approved.id, adm.id, c2.lessons[1], c2.id);
+  await q("insert into diagnosis_leads (result_id, name, contact, consent_contact) select id, 'kept-on-reject', 'g', true from diagnosis_results where user_id = $1 limit 1", [approved.id]);
   for (const u of [pending, approved]) {
     const r = await withdraw(u.token);
     expect(r.statusCode).toBe(409);
@@ -148,6 +149,7 @@ test('탈퇴: 진행 중 수강(입금 대기·미수료 승인)이 있으면 40
     expect(await sessionCount(u.id)).toBe(1);
   }
   expect(await count('quiz_submissions', approved.id)).toBe(1);
+  expect((await q("select 1 from diagnosis_leads where name = 'kept-on-reject' and result_id is not null")).length).toBe(1);
 });
 
 test('탈퇴: 만료된 입금 대기·반려, 전 강의 수료한 승인 건은 막지 않는다', async () => {
@@ -272,4 +274,27 @@ test('로그아웃한 채 낸 문의도 탈퇴할 때 지우고, 다른 회원�
   }
   expect((await withdraw(a.token)).statusCode).toBe(200);
   expect((await q("select name from diagnosis_leads where name like 'guest-%' order by name")).map((r) => r.name)).toEqual(['guest-b', 'guest-none']);
+});
+
+test('탈퇴: 접수 중인 문의를 기다렸다가 함께 지운다(서로 기다리다 실패하지 않는다)', async () => {
+  const a = await newUser('race-lead');
+  const [r] = await q(
+    `insert into diagnosis_results (user_id, learning_experience, age_confirmed, version, score_theory, score_reading, score_analysis, score_counseling, score_case_record, score_teaching, total_score, recommended_tier, consent_privacy, sensitive_consent_version, sensitive_consented_at)
+     select $1, (enum_range(null::diagnosis_experience))[1], true, 'v1', 1,2,3,4,5,6, 10, (enum_range(null::diagnosis_tier))[1], true, 'sc-v1', now() returning id`,
+    [a.id],
+  );
+  const c = await ctx.adminPool.connect();
+  try {
+    await c.query('begin');
+    await c.query('select 1 from diagnosis_results where id = $1 for share', [r.id]); // submit_diagnosis_lead와 같은 잠금
+    const pending = withdraw(a.token);
+    await new Promise((ok) => setTimeout(ok, 500));
+    await c.query("insert into diagnosis_leads (result_id, user_id, name, contact, consent_contact) values ($1, $2, 'race-lead', 'g', true)", [r.id, a.id]);
+    await c.query('commit');
+    expect((await pending).statusCode).toBe(200);
+    expect(await q("select 1 from diagnosis_leads where name = 'race-lead'")).toEqual([]);
+  } finally {
+    await c.query('rollback');
+    c.release();
+  }
 });

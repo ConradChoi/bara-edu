@@ -2318,7 +2318,7 @@ as $$
 declare
   v_result_id uuid;
   v_tier diagnosis_tier;
-  v_user_id uuid := auth.uid();
+  v_owner_id uuid;
   v_lead_id uuid;
 begin
   if not coalesce(p_consent_contact, false) then
@@ -2328,8 +2328,10 @@ begin
     raise exception 'name and contact required';
   end if;
 
-  select id, recommended_tier into v_result_id, v_tier
-  from diagnosis_results where access_token = p_token;
+  -- 결과를 지우는 중이면 끝날 때까지 기다린다(지워졌으면 not found) — 주인 없는 문의가 남지 않게
+  select id, recommended_tier, user_id into v_result_id, v_tier, v_owner_id
+  from diagnosis_results where access_token = p_token
+  for share;
   if not found then
     raise exception 'result not found';
   end if;
@@ -2343,8 +2345,9 @@ begin
     raise exception 'duplicate submission too soon';
   end if;
 
+  -- 로그아웃한 채 낸 문의는 결과 주인의 것으로 묶는다(diagnosis.claim과 같은 기준). 탈퇴·기록 지우기 때 함께 처리된다.
   insert into diagnosis_leads (result_id, user_id, topic, name, contact, message, consent_contact)
-  values (v_result_id, v_user_id, 'instructor_course', btrim(p_name), btrim(p_contact),
+  values (v_result_id, coalesce(auth.uid(), v_owner_id), 'instructor_course', btrim(p_name), btrim(p_contact),
           nullif(btrim(coalesce(p_message, '')), ''), true)
   returning id into v_lead_id;
 
