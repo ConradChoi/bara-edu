@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fill, RESULT_COPY } from '@/data/diagnosis/consent-copy';
+import { LEAD_CONSENT } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 
 let summary: unknown = null;
@@ -19,7 +20,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: (n: string) => (n 
 
 import Page from '@/app/(public)/selfcheck/result/[token]/page';
 
-const render = async () => renderToStaticMarkup(await Page({ params: Promise.resolve({ token: 't' }), searchParams: Promise.resolve({}) }));
+const render = async (search: Record<string, string> = {}) => renderToStaticMarkup(await Page({ params: Promise.resolve({ token: 't' }), searchParams: Promise.resolve(search) }));
 
 test('결과 없음(삭제·파기 포함): SC-RES-NOTFOUND-* 문구, 삭제 여부는 말하지 않는다', async () => {
   summary = null;
@@ -114,18 +115,33 @@ test('비로그인 열람자에게 지우는 방법(SC-RES-GUEST-DELETE-HELP)이
   detail = null;
 });
 
-test('쿠키 토큰이 URL 토큰과 같으면 제출 브라우저로 보고 연결 확인 상자 없이 자동 귀속', async () => {
+test('제출한 브라우저여도 자동으로 연결하지 않고 늘 본인 확인을 받는다(함께 쓰는 기기)', async () => {
   user = { id: 'u1' };
   detail = null;
   summary = baseSummary;
   recentCookie = 't';
   try {
-    const html = await render();
-    expect(html).not.toContain('이 진단 결과가 본인 것이 맞나요?');
-    expect(html).not.toContain(RESULT_COPY.claimWarn);
-    // AutoClaim(숨은 폼 자동 제출)이 실제로 렌더된다
-    expect(html).toContain('결과를 연결하는 중이에요');
+    for (const search of [{}, { claimDenied: '1' }, { leadError: 'validation' }, { leadSuccess: '1' }] as Record<string, string>[]) {
+      const html = await render(search);
+      expect(html).toContain('이 진단 결과가 본인 것이 맞나요?');
+      expect(html).toContain(RESULT_COPY.claimWarn);
+    }
   } finally {
     recentCookie = undefined;
   }
+});
+
+test('강사과정 안내 신청: 받는 정보·쓰는 곳·보관 기간·거부할 권리를 보여 주고 동의 칸은 비어 있다', async () => {
+  user = null;
+  detail = null;
+  summary = { ...baseSummary, recommendedTier: 'instructor_candidate' };
+  const html = await render();
+  for (const [label, text] of LEAD_CONSENT) {
+    expect(html).toContain(label);
+    expect(html).toContain(text);
+  }
+  const box = html.match(/<input[^>]*name="consentContact"[^>]*>/)![0];
+  expect(box).toContain('required');
+  expect(box).toContain('aria-describedby="lead-consent"');
+  expect(box).not.toContain('checked');
 });

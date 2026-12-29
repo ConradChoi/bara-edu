@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { noticeVersion, recordEnrollmentConsentIn } from '../auth/consent.js';
 import { defineOp } from './registry.js';
 
 export type ApplyResult = 'ok' | 'already_active' | 'closed' | 'full' | 'course_not_found' | 'inactive' | 'conflict';
@@ -10,8 +11,8 @@ export type ApplyResult = 'ok' | 'already_active' | 'closed' | 'full' | 'course_
 export const enrollmentsApply = defineOp({
   name: 'enrollments.apply',
   access: 'service',
-  params: z.object({ courseId: z.string().uuid() }).strict(),
-  async run({ tx, userId }, { courseId }): Promise<{ result: ApplyResult }> {
+  params: z.object({ courseId: z.string().uuid(), noticeVersion: noticeVersion.optional() }).strict(),
+  async run({ tx, userId }, { courseId, noticeVersion: notice }): Promise<{ result: ApplyResult }> {
     if (!userId) throw new Error('session required');
 
     // FOR SHARE: 탈퇴(profiles 갱신)와 직렬화한다 — 탈퇴가 진행 중이면 기다렸다가 탈퇴 후 상태를 본다
@@ -45,9 +46,11 @@ export const enrollmentsApply = defineOp({
           where id = $1 and status = $2`,
         [existing.id, existing.status],
       );
-      return { result: u.rowCount === 0 ? 'conflict' : 'ok' };
+      if (u.rowCount === 0) return { result: 'conflict' };
+    } else {
+      await tx.query("insert into enrollments (user_id, course_id, status, payment_due_at) values ($1, $2, 'pending', now() + interval '3 days')", [userId, courseId]);
     }
-    await tx.query("insert into enrollments (user_id, course_id, status, payment_due_at) values ($1, $2, 'pending', now() + interval '3 days')", [userId, courseId]);
+    if (notice) await recordEnrollmentConsentIn(tx, userId, courseId, notice);
     return { result: 'ok' };
   },
 });

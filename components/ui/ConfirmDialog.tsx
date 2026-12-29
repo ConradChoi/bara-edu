@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
 import { DIALOG, DIALOG_PANEL, dialogButton } from '@/components/ui/dialog-look';
 import { LEAD_NOTE_PII_MESSAGE, leadNoteHasPii } from '@/lib/admin-profile-edit';
@@ -108,6 +108,7 @@ export default function ConfirmDialog({
               </p>
             )}
           </div>
+          {renewal && <CloseWhenDone onDone={() => dialogRef.current?.close()} />}
           {reasonField && (
             <label className="flex flex-col gap-1.5 text-[12.5px] text-n-7">
               {reasonField.label}
@@ -166,6 +167,17 @@ export default function ConfirmDialog({
       </dialog>
     </>
   );
+}
+
+// 처리가 끝났는데 같은 화면에 남으면(실패) 창을 닫아 화면 위 안내가 보이게 한다.
+function CloseWhenDone({ onDone }: { onDone: () => void }) {
+  const { pending } = useFormStatus();
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !pending) onDone();
+    wasPending.current = pending;
+  });
+  return null;
 }
 
 // 확인 버튼. pendingLabel이 없으면 기존과 같은 <button type="submit">을 그린다(속성도 같다).

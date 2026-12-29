@@ -21,13 +21,14 @@ import {
   getMyEnrollmentForCourse,
 } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/db/server';
-import { applyConsent } from '@/data/consent-copy';
+import { applyConsent, applyNoticeVersion } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 
 export const metadata: Metadata = { title: '수강 신청 | 바라 평생교육원' };
 
 const ERROR_MESSAGE: Record<string, string> = {
   'agree-required': '약관 두 가지에 모두 동의해야 신청할 수 있어요',
+  'notice-changed': '동의 안내가 바뀌었어요. 아래 내용을 다시 확인하고 신청해 주세요.',
   conflict: '처리 중 문제가 발생했어요. 신청 현황을 확인한 뒤 다시 시도해 주세요.',
   'address-required': '주소를 입력해 주세요',
   'photo-required': '자격증용 사진을 골라 주세요',
@@ -145,6 +146,7 @@ export default async function ApplyConfirmPage({
                 <ChoiceField type="checkbox" name="agreePrivacy" aria-describedby="privacy-consent" required>
                   <LegalLink slug="privacy">개인정보 수집·이용</LegalLink>에 동의해요 (필수)
                 </ChoiceField>
+                <input type="hidden" name="noticeVersion" value={applyNoticeVersion(course.requiresCertificateInfo)} />
                 <ConsentNotice id="privacy-consent" items={applyConsent(course.requiresCertificateInfo)} />
               </div>
             </Card>

@@ -17,7 +17,7 @@ vi.mock('@/lib/db/server', () => ({
 vi.mock('@/app/actions/account', () => ({ changePassword: async () => {}, updateContactInfo: async () => {}, withdraw: async () => {} }));
 vi.mock('@/app/actions/diagnosis', () => ({ deleteMyDiagnosisResult: async () => {} }));
 vi.mock('@/components/mypage/WithdrawForm', () => ({ default: () => null }));
-vi.mock('@/components/auth/PendingClaimRedirect', () => ({ default: () => null }));
+vi.mock('@/components/auth/PendingClaimNotice', () => ({ default: () => null }));
 
 import MyPage from '@/app/(user)/my/page';
 

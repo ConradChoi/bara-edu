@@ -30,8 +30,8 @@ vi.mock('@/lib/db/server', () => ({
   createClient: async () => ({ from: builder, auth: { getUser: async () => ({ data: { user }, error: null }) } }),
 }));
 let applyResult: string;
-const applyEnrollment = vi.fn(async (_id: string) => applyResult);
-vi.mock('@/lib/db/enrollment', () => ({ applyEnrollment: (id: string) => applyEnrollment(id) }));
+const applyEnrollment = vi.fn(async (_id: string, _notice: string) => applyResult);
+vi.mock('@/lib/db/enrollment', () => ({ applyEnrollment: (id: string, notice: string) => applyEnrollment(id, notice) }));
 vi.mock('@/lib/db/storage', () => ({ uploadMemberPhoto: (f: File) => uploadMemberPhoto(f) }));
 vi.mock('@/lib/supabase/queries', () => ({ getApprovedSeatsTaken: async () => seatsTaken }));
 vi.mock('next/navigation', () => ({
@@ -41,6 +41,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { applyToCourse } from '@/app/actions/enrollment';
+import { applyNoticeVersion } from '@/data/consent-copy';
 
 const CID = 'course-1';
 const SLUG = 'my-course';
@@ -50,6 +51,7 @@ const ok = (data: unknown): Result => ({ data, error: null });
 const fail: Result = { data: null, error: { message: 'boom' } };
 const form = (fields: Record<string, string | File> = { agreeTerms: 'on', agreePrivacy: 'on' }) => {
   const fd = new FormData();
+  fd.set('noticeVersion', applyNoticeVersion(Boolean(course?.requires_certificate_info))); // 화면의 숨은 칸
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   return fd;
 };
@@ -104,6 +106,17 @@ test('동의 두 가지 중 하나라도 없으면 agree-required', async () => 
   expect(applyCalls()).toBe(0);
 });
 
+test('화면에서 본 동의 안내와 지금 강좌의 안내가 다르면 아무것도 저장하지 않고 다시 확인하게 한다', async () => {
+  const fd = form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소', photo: photo() });
+  course = { ...course, requires_certificate_info: false }; // 화면을 연 뒤 관리자가 설정을 바꿈
+  expect(await run(fd)).toBe(`REDIRECT:/courses/${SLUG}/apply?error=notice-changed`);
+  fd.delete('noticeVersion');
+  expect(await run(fd)).toBe(`REDIRECT:/courses/${SLUG}/apply?error=notice-changed`);
+  expect(applyCalls()).toBe(0);
+  expect(wrote()).toHaveLength(0);
+  expect(uploadMemberPhoto).not.toHaveBeenCalled();
+});
+
 test('강좌가 없으면 강좌 페이지로', async () => {
   course = null;
   expect(await run()).toBe(`REDIRECT:/courses/${SLUG}`);
@@ -112,7 +125,7 @@ test('강좌가 없으면 강좌 페이지로', async () => {
 
 test('신규 신청: API 오퍼레이션을 courseId로 한 번 부르고 신청 완료 화면으로 (프로필은 그대로면 갱신하지 않는다)', async () => {
   expect(await run()).toBe(DONE);
-  expect(applyEnrollment).toHaveBeenCalledWith(CID);
+  expect(applyEnrollment).toHaveBeenCalledWith(CID, 'apply-certificate-v1');
   expect(applyCalls()).toBe(1);
   expect(wrote()).toHaveLength(0);
   expect(uploadMemberPhoto).not.toHaveBeenCalled();

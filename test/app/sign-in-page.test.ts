@@ -20,10 +20,19 @@ import SignUpPage from '@/app/(auth)/sign-up/page';
 
 const signIn = async (params: { redirect?: string; reset?: string; ended?: string } = {}) =>
   renderToStaticMarkup((await SignInPage({ searchParams: Promise.resolve(params) })) as ReactElement);
-const signUp = async () => renderToStaticMarkup((await SignUpPage({ searchParams: Promise.resolve({}) })) as ReactElement);
+const signUp = async () => renderToStaticMarkup(SignUpPage());
 
 beforeEach(() => {
   actionState = undefined;
+});
+
+test('가입: 만 14세 확인은 필수이고 처음에는 비어 있으며, 안내 버전을 함께 보낸다', async () => {
+  const h = await signUp();
+  const age = h.match(/<input[^>]*name="ageConfirmed"[^>]*>/)![0];
+  expect(age).toContain('required');
+  expect(age).not.toContain('checked');
+  expect(h).toContain('만 14세 이상이에요 (필수)');
+  expect(h).toMatch(/<input type="hidden" name="noticeVersion" value="signup-v1"\/>/);
 });
 
 test('로그인: [비밀번호를 잊으셨나요?] → /forgot-password(이메일을 URL에 싣지 않는다), 로그인 버튼 바로 아래(renewal-4)', async () => {

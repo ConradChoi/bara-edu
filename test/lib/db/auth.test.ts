@@ -117,7 +117,7 @@ test('login 액션 성공 → 안전한 redirect만 따른다', async () => {
 });
 
 test('signup: 어떤 결과든 같은 pendingConfirmation 응답, origin 전달, 실패 문구', async () => {
-  const fields = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', phone: '010', agreeTerms: 'on', agreePrivacy: 'on' };
+  const fields = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', phone: '010', agreeTerms: 'on', agreePrivacy: 'on', ageConfirmed: 'on', noticeVersion: 'signup-v1' };
   fetchMock.mockResolvedValueOnce(json(200, { status: 'pending_confirmation' }));
   expect(await actions.signup(undefined, form(fields))).toEqual({ pendingConfirmation: true, email: 'a@b.kr' });
   expect(lastCall().url).toBe('http://api.local/v1/auth/signup');
@@ -126,6 +126,7 @@ test('signup: 어떤 결과든 같은 pendingConfirmation 응답, origin 전달,
     password: 'password1',
     name: '홍길동',
     phone: '010',
+    consent: { ageConfirmed: true, noticeVersion: 'signup-v1' },
     origin: 'https://bara-edu.kr',
   });
   fetchMock.mockResolvedValueOnce(apiError(429, 'rate_limited', '...'));
@@ -135,7 +136,7 @@ test('signup: 어떤 결과든 같은 pendingConfirmation 응답, origin 전달,
 });
 
 test('signup: 앱은 already_registered 분기를 두지 않는다 (API가 알려 줘도 같은 화면)', async () => {
-  const fields = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', agreeTerms: 'on', agreePrivacy: 'on' };
+  const fields = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', agreeTerms: 'on', agreePrivacy: 'on', ageConfirmed: 'on', noticeVersion: 'signup-v1' };
   fetchMock.mockResolvedValueOnce(json(200, { status: 'already_registered' }));
   expect(await actions.signup(undefined, form(fields))).toEqual({ pendingConfirmation: true, email: 'a@b.kr' });
 });

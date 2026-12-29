@@ -15,6 +15,14 @@ export const FORGOT_PAGE_HEADERS = [
   { key: "X-Robots-Tag", value: "noindex" },
 ];
 
+// 자가진단 결과(/selfcheck/result/<토큰>): 주소만 알면 요약이 보이는 화면이라 저장·검색 노출을 막고, 다른 사이트에 주소를 넘기지 않는다.
+// no-referrer가 아닌 이유: 이 화면의 폼(결과 연결·안내 신청)은 자바스크립트 없이도 보내야 하는데, no-referrer면 출처가 비어 거절된다.
+export const RESULT_PAGE_HEADERS = [
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "Referrer-Policy", value: "same-origin" },
+  { key: "X-Robots-Tag", value: "noindex" },
+];
+
 // /admin/members/:id: 회원 상세(M5)의 2단계 인증 초기화 결과로 일회용 등록 코드가 화면에 나온다(같은 헤더).
 export const MFA_PAGE_PATHS = ["/sign-in/otp", "/sign-in/recovery", "/sign-in/otp-setup", "/admin/security", "/admin/members/:id"];
 
@@ -26,6 +34,7 @@ const nextConfig: NextConfig = {
       { source: "/auth/confirm", headers: CONFIRM_PAGE_HEADERS },
       { source: "/reset-password", headers: CONFIRM_PAGE_HEADERS },
       { source: "/forgot-password", headers: FORGOT_PAGE_HEADERS },
+      { source: "/selfcheck/result/:token", headers: RESULT_PAGE_HEADERS },
       // 관리자 2단계 인증 화면: 대기표(쿠키)·QR·설정 키·복구 코드가 오가는 화면이라 캐시·색인·Referer를 막는다(기획서 3장 공통 규칙).
       ...MFA_PAGE_PATHS.map((source) => ({ source, headers: CONFIRM_PAGE_HEADERS })),
     ];

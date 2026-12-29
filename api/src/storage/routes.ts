@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { withUser } from '../db/context.js';
 import { sendError } from '../http/errors.js';
+import { InvalidPhoto, stripPhotoMetadata } from './photo-metadata.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const PATH_RE = /^[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,100}$/;
@@ -41,7 +42,14 @@ export function registerStorageRoutes(app: FastifyInstance): void {
     const body = Buffer.from(dataBase64, 'base64');
     if (body.length === 0 || body.length > MAX_BYTES || body.toString('base64') !== dataBase64) return bad(reply);
     const path = `${userId}/${fileName}`;
-    await app.deps.storage.put(path, body, contentType);
+    let clean: Buffer;
+    try {
+      clean = stripPhotoMetadata(body, contentType); // 촬영 위치·기기 정보는 저장하지 않는다
+    } catch (e) {
+      if (e instanceof InvalidPhoto) return bad(reply);
+      throw e;
+    }
+    await app.deps.storage.put(path, clean, contentType);
     return { path };
   });
 

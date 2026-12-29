@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { claimDiagnosis } from '@/app/actions/diagnosis';
-import AutoClaim from '@/components/diagnosis/AutoClaim';
 import ClearSelfcheckDraft from '@/components/diagnosis/ClearSelfcheckDraft';
 import DeleteDiagnosisResultDialog from '@/components/diagnosis/DeleteDiagnosisResultDialog';
 import LeadForm from '@/components/diagnosis/LeadForm';
@@ -31,7 +30,7 @@ export default async function DiagnosisResultPage({
   const { claimDenied, leadSuccess, leadError } = await searchParams;
 
   // 방금 이 토큰을 제출한 바로 그 브라우저인지는 httpOnly 쿠키로만 판단한다 — 쿼리파라미터는
-  // 누구나 재현할 수 있어 신뢰할 수 없다(qa-reviewer + privacy-security-officer 공통 지적).
+  // 누구나 재현할 수 있어 신뢰할 수 없다. 이 브라우저의 임시 저장 초안을 지울 때만 쓴다.
   const cookieStore = await cookies();
   const isRecentSubmitter = cookieStore.get(RECENT_SUBMIT_COOKIE)?.value === token;
 
@@ -68,22 +67,9 @@ export default async function DiagnosisResultPage({
     );
   }
 
-  // 로그인 + 이 브라우저가 방금 제출한 토큰(httpOnly 쿠키 일치) + 아직 미귀속 → 확인 없이 귀속.
-  if (user && !summary.hasOwner && isRecentSubmitter) {
-    return (
-      <div className="mx-auto flex max-w-[560px] flex-col items-center gap-4 px-5 py-16 text-center lg:py-[104px]">
-        <ClearSelfcheckDraft />
-        <h1 className="text-title-m2 text-ink">진단 결과</h1>
-        <p role="status" className="text-body text-ink-body">
-          결과를 연결하는 중이에요...
-        </p>
-        <AutoClaim action={claimDiagnosis.bind(null, token)} />
-      </div>
-    );
-  }
-
-  // 로그인 + 미귀속 + 제출 브라우저가 아님(공유받은 링크를 로그인 상태로 열람) → 확인 후 귀속.
-  const showClaimPrompt = Boolean(user) && !summary.hasOwner && !isRecentSubmitter;
+  // 로그인 + 미귀속 → 늘 본인 확인 버튼을 눌러야 연결된다. 진단한 브라우저여도 자동으로 연결하지 않는다 —
+  // 함께 쓰는 기기에서 다음 사람이 로그인·가입하면 앞사람의 결과(민감정보)가 그 계정에 붙기 때문이다.
+  const showClaimPrompt = Boolean(user) && !summary.hasOwner;
 
   // 상세는 "본인 소유로 확정된 경우"에만 조회한다 — 그 외(비로그인/미귀속/확인대기)에는 요약만.
   const detail = user && summary.isOwnedByCaller ? await getDiagnosisDetail(token) : null;

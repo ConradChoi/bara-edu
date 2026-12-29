@@ -1,9 +1,13 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+
+vi.mock('@/app/actions/account', () => ({ changePassword: vi.fn(), deleteContactInfo: vi.fn(), updateContactInfo: vi.fn(), withdraw: vi.fn() }));
+
 import ApplicationList from '@/components/mypage/ApplicationList';
 import MyCourses from '@/components/mypage/MyCourses';
 import { resolveMyTab } from '@/components/mypage/MyMenu';
+import ProfileSection from '@/components/mypage/ProfileSection';
 import type { LearningOverview } from '@/lib/learning';
 import type { MyEnrollment } from '@/lib/supabase/queries';
 
@@ -14,6 +18,14 @@ const enrollment = (o: Partial<MyEnrollment>): MyEnrollment =>
   }) as MyEnrollment;
 const courses = (enrollments: MyEnrollment[], overviews: Record<string, LearningOverview> = {}) =>
   renderToStaticMarkup(createElement(MyCourses, { enrollments, overviews, latestDiagnosis: null }));
+
+test('내 정보: 저장된 주소나 사진이 있을 때만 지우기 버튼이 보인다', () => {
+  const html = (address: string | null, hasPhoto: boolean) =>
+    renderToStaticMarkup(createElement(ProfileSection, { name: '홍길동', email: 'a@b.kr', phone: null, address, hasPhoto }));
+  expect(html('서울', false)).toContain('저장된 주소와 사진을 지울까요?');
+  expect(html(null, true)).toContain('주소와 사진 지우기');
+  expect(html(null, false)).not.toContain('주소와 사진 지우기');
+});
 
 test('예전 메뉴 주소도 맞는 메뉴로 연다', () => {
   expect(resolveMyTab(undefined, false)).toBe('courses');

@@ -28,7 +28,7 @@ test('/forgot-password 응답 헤더: no-store·noindex (URL에 토큰·이메�
 
 test('헤더 규칙은 정해 둔 경로에만 건다', async () => {
   const rules = await nextConfig.headers!();
-  expect(rules.map((r) => r.source)).toEqual(['/auth/confirm', '/reset-password', '/forgot-password', '/sign-in/otp', '/sign-in/recovery', '/sign-in/otp-setup', '/admin/security', '/admin/members/:id']);
+  expect(rules.map((r) => r.source)).toEqual(['/auth/confirm', '/reset-password', '/forgot-password', '/selfcheck/result/:token', '/sign-in/otp', '/sign-in/recovery', '/sign-in/otp-setup', '/admin/security', '/admin/members/:id']);
 });
 
 test('2단계 인증 화면(로그인 2단계·복구 코드·등록·내 보안 설정·회원 상세의 등록 코드 표시): no-store·no-referrer·noindex (기획서 3장 공통 규칙)', async () => {
@@ -40,4 +40,9 @@ test('2단계 인증 화면(로그인 2단계·복구 코드·등록·내 보안
     expect(rule!.headers).toBe(CONFIRM_PAGE_HEADERS);
     expect(Object.fromEntries(rule!.headers.map((x) => [x.key, x.value]))).toEqual({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   }
+});
+
+test('자가진단 결과 주소: 저장·검색 노출을 막고 다른 사이트에 주소를 넘기지 않는다', async () => {
+  const rule = (await nextConfig.headers!()).find((r) => r.source === '/selfcheck/result/:token')!;
+  expect(Object.fromEntries(rule.headers.map((x) => [x.key, x.value]))).toEqual({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'same-origin', 'X-Robots-Tag': 'noindex' });
 });

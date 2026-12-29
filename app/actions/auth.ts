@@ -9,6 +9,7 @@ import { isOtp, isTicket, normalizeOtp, normalizeTicket } from '@/lib/mfa-format
 import { enrollEndOf, lockOf, noticeOf, profileNameFor, qrView, todayLong } from '@/lib/mfa-setup';
 import type { MfaLoginState, SetupView } from '@/lib/mfa-setup-types';
 import { RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
+import { MSG_NOTICE_CHANGED, SIGNUP_NOTICE_VERSION } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 import { getSiteOrigin } from '@/lib/site-origin';
 import { FIELD_MESSAGES, LIMITS, MSG_BAD_CREDENTIALS, MSG_PASSWORD_MISMATCH, MSG_RATE_LIMITED, MSG_UNAVAILABLE, isApiEmail } from '@/lib/form-messages';
@@ -86,11 +87,16 @@ export async function signup(
   if (!passwordConfirm) return { error: '비밀번호를 한 번 더 입력해 주세요' };
   if (password !== passwordConfirm) return { error: MSG_PASSWORD_MISMATCH };
   if (phone && phone.length > LIMITS.phone) return { error: `연락처는 ${LIMITS.phone}자 이하로 입력해 주세요` };
+  if (formData.get('ageConfirmed') !== 'on') return { error: '만 14세 이상만 가입할 수 있어요. 만 14세 이상이면 확인 칸에 표시해 주세요' };
   if (formData.get('agreeTerms') !== 'on' || formData.get('agreePrivacy') !== 'on') {
     return { error: '이용약관과 개인정보 수집·이용에 모두 동의해야 가입할 수 있어요' };
   }
 
-  const r = await auth.signUp({ email, password, name, phone }, await getSiteOrigin());
+  // 화면을 열어 둔 사이 안내 문구가 바뀌었으면, 보지 않은 문구에 동의한 것으로 기록하지 않는다.
+  if (formData.get('noticeVersion') !== SIGNUP_NOTICE_VERSION) return { error: MSG_NOTICE_CHANGED };
+
+  const consent = { ageConfirmed: true, noticeVersion: SIGNUP_NOTICE_VERSION } as const;
+  const r = await auth.signUp({ email, password, name, phone, consent }, await getSiteOrigin());
   if (!r.ok) {
     if (r.reason === 'rate_limited') return { error: MSG_RATE_LIMITED };
     if (r.reason === 'unavailable') return { error: MSG_UNAVAILABLE };

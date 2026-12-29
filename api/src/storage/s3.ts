@@ -17,6 +17,16 @@ export class S3Storage implements Storage {
     await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }));
   }
 
+  async get(key: string): Promise<{ body: Buffer; contentType: string } | null> {
+    try {
+      const r = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return { body: Buffer.from(await r.Body!.transformToByteArray()), contentType: r.ContentType ?? '' };
+    } catch (e) {
+      if (e instanceof Error && e.name === 'NoSuchKey') return null;
+      throw e;
+    }
+  }
+
   async remove(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }

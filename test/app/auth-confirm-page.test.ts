@@ -45,7 +45,8 @@ test('ready: 제목·정보 영역·비밀번호 칸·주 버튼, 접힌 도움�
   expect(h).toContain('비밀번호가 기억나지 않아요');
   expect(h).not.toContain('open=""');
   expect(h).not.toContain('autofocus');
-  expect(h).toContain('/sign-up?email=a%40b.kr');
+  expect(h).toContain('href="/sign-up"');
+  expect(h).not.toContain('email='); // 이메일을 주소에 싣지 않는다
   expect(h).toContain(siteConfig.phone);
   expect(h).toContain(siteConfig.supportHours);
 });
@@ -56,7 +57,7 @@ test('ready의 "기억나지 않아요": [비밀번호 새로 정하기](윤곽�
   const details = h.slice(h.indexOf('<details'), h.indexOf('</details>'));
   expect(details).toContain('이메일로 비밀번호를 새로 정할 수 있어요. 새로 정하면 가입도 함께 끝나요.');
   expect(details).toMatch(/<a class="[^"]*border-brand-200 bg-white[^"]*" href="\/forgot-password">비밀번호 새로 정하기<\/a>/);
-  expect(details).toMatch(/다른 방법: <a class="inline-flex min-h-11[^"]*" href="\/sign-up\?email=a%40b.kr">처음부터 다시 가입하기<\/a>/);
+  expect(details).toMatch(/다른 방법: <a class="inline-flex min-h-11[^"]*" href="\/sign-up">처음부터 다시 가입하기<\/a>/);
   expect(details.indexOf('href="/forgot-password"')).toBeLessThan(details.indexOf('href="/sign-up'));
   expect(details).toContain('전화로 문의하기');
   expect(details).toContain(`운영시간 ${siteConfig.supportHours}`);

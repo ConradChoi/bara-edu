@@ -21,7 +21,8 @@ export async function uploadMemberPhoto(file: File): Promise<{ path: string } | 
       session: await readSession(),
       body: { fileName: 'photo', contentType, dataBase64: Buffer.from(bytes).toString('base64') },
     });
-    return r.ok ? { path: r.data.path } : { error: 'failed' };
+    if (r.ok) return { path: r.data.path };
+    return { error: r.status === 400 ? 'invalid' : 'failed' }; // 400: API가 사진으로 읽지 못한 파일
   } catch {
     return { error: 'failed' };
   }

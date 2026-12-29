@@ -34,6 +34,9 @@ async function main(): Promise<void> {
           async put() {
             throw new Error('storage not configured');
           },
+          async get() {
+            throw new Error('storage not configured');
+          },
           async remove() {
             throw new Error('storage not configured');
           },

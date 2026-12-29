@@ -63,6 +63,8 @@ export async function withdrawAccount(pool: pg.Pool, userId: string, input: With
     );
     await invalidateEmailTokensIn(tx, userId);
     await tx.query('delete from auth.signup_attempts where user_id = $1', [userId]); // 이름·연락처·비밀번호 해시 파기
+    // 가입 동의 기록은 지운다. 수강 신청 동의는 거래 기록(enrollments)과 함께 남긴다.
+    await tx.query("delete from auth.consent_records where user_id = $1 and kind = 'signup'", [userId]);
 
     // profiles.email은 auth.users.email의 복제본이라 같은 값으로 맞춘다
     await tx.query(

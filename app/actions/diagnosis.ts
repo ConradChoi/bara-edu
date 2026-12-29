@@ -15,11 +15,7 @@ import { CURRENT_SENSITIVE_CONSENT_VERSION } from '@/data/diagnosis/consent';
 //
 // RECENT_SUBMIT_COOKIE("이 브라우저가 방금 이 토큰을 제출했다"는 신호)는 data/diagnosis/config.ts에
 // 정의한다 — 'use server' 파일은 async 함수 외의 값을 export할 수 없어 여기 두면 안 된다.
-// httpOnly라 클라이언트 JS/쿼리파라미터로 위조할 수 없다 — 결과 페이지가 로그인/가입 확인
-// 절차 없이 자동 귀속(AutoClaim)을 허용할지 이 쿠키만으로 판단한다(qa-reviewer +
-// privacy-security-officer 공통 지적 C-5 수정: 이전에는 `?claim=auto` 쿼리파라미터를 그대로
-// 신뢰해 공유받은 링크를 아무나 열어 로그인만 해도 확인 없이 귀속될 수 있었다). 회원가입은
-// 이메일 인증이라는 비동기 왕복을 거치므로(수 분~수십 분 소요 가능) 넉넉한 24시간으로 잡는다.
+// 결과 화면이 이 브라우저의 임시 저장 초안을 지울지 정할 때만 쓴다. 결과를 계정에 연결하는 데는 쓰지 않는다.
 
 // 30문항 전부 응답했는지, 값이 0~4 범위인지는 여기서도 한 번 더 확인한다 — RPC도
 // 동일하게 검증하지만, 잘못된 요청이면 RPC까지 왕복하지 않고 여기서 바로 되돌린다.
@@ -85,9 +81,6 @@ export async function submitDiagnosis(formData: FormData) {
 
   const token = result.accessToken;
 
-  // path는 '/'여야 한다. '/selfcheck'로 좁히면 로그인 서버 액션(POST /sign-in)이 redirect()로 결과 페이지를
-  // 같은 요청 안에서 렌더할 때 브라우저가 이 쿠키를 보내지 않아(요청 경로가 /sign-in) 자동 귀속(AutoClaim)이 안 된다.
-  // 쿠키 값은 추측 불가능한 토큰이고 httpOnly라 범위를 넓혀도 노출되지 않는다.
   const cookieStore = await cookies();
   cookieStore.set(RECENT_SUBMIT_COOKIE, token, {
     httpOnly: true,
@@ -112,8 +105,7 @@ export async function deleteMyDiagnosisResult(token: string, formData: FormData)
   redirect(`${MY_DIAGNOSIS}&deleteError=1`);
 }
 
-// 로그인/회원가입 라운드트립 양쪽 모두 이 액션으로 귀결된다(버튼 클릭 시 수동 확인,
-// 또는 result 페이지의 AutoClaim이 자동 제출) — claim_diagnosis() RPC가 "미귀속 결과만
+// 결과 화면의 [이 결과를 내 계정에 연결하기]가 부른다(자동으로 연결하지 않는다) — claim_diagnosis() RPC가 "미귀속 결과만
 // 최초 1회" 조건을 원자적으로 처리한다.
 export async function claimDiagnosis(token: string) {
   const supabase = await createClient();

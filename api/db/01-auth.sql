@@ -195,6 +195,30 @@ begin
 end $$;
 -- R-3 끝
 
+-- ===== 동의 기록 시작 (2026-12-29) =====
+-- 가입·수강 신청 때 동의한 시각과 문서 버전. 설계: docs/02-design/features/bara-edu-lms.privacy-hardening.md
+-- 웹 역할에는 권한을 주지 않는다(서비스 역할만 읽고 쓴다). 가입 동의는 탈퇴 때 지우고, 신청 동의는 거래 기록과 함께 남긴다.
+alter table auth.signup_attempts add column if not exists consent jsonb;
+
+create table if not exists auth.consent_records (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  kind text not null check (kind in ('signup', 'enrollment')),
+  course_id uuid,
+  notice_version text not null check (char_length(notice_version) between 1 and 40),
+  terms_version integer,
+  privacy_version integer,
+  refund_version integer,
+  age_confirmed boolean,
+  agreed_at timestamptz not null default now(),
+  constraint consent_records_shape_check check (
+    (kind = 'signup' and course_id is null and age_confirmed is true)
+    or (kind = 'enrollment' and course_id is not null)
+  )
+);
+create index if not exists consent_records_user_idx on auth.consent_records (user_id, agreed_at);
+-- ===== 동의 기록 끝 =====
+
 create or replace function auth.uid() returns uuid
   language sql stable
   as $$ select nullif(current_setting('request.user_id', true), '')::uuid $$;

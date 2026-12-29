@@ -8,6 +8,7 @@ import { S3Storage } from '../src/storage/s3.js';
 import { loadConfig } from '../src/config.js';
 import { createSession } from '../src/auth/sessions.js';
 import { setupTestDb } from './helpers/db.js';
+import { png } from './helpers/photos.js';
 
 const KEY = 'k'.repeat(32);
 const config = loadConfig({ DATABASE_URL: 'postgresql://x/x', BARA_SERVICE_KEY: KEY });
@@ -51,9 +52,9 @@ function post(url: string, body: unknown, token?: string) {
   if (token) headers['x-bara-session'] = token;
   return app.inject({ method: 'POST', url, headers, payload: body as any });
 }
-const b64 = (n: number) => Buffer.alloc(n, 1).toString('base64');
+const b64 = (n: number) => png(n).toString('base64');
 const up = (token: string | undefined, over: Record<string, unknown> = {}) =>
-  post('/v1/storage/member-photos', { fileName: 'a.png', contentType: 'image/png', dataBase64: b64(10), ...over }, token);
+  post('/v1/storage/member-photos', { fileName: 'a.png', contentType: 'image/png', dataBase64: b64(100), ...over }, token);
 
 test('본인 경로 업로드 → MemoryStorage에 저장, path 반환', async () => {
   const a = await newUser('alice');
@@ -62,9 +63,9 @@ test('본인 경로 업로드 → MemoryStorage에 저장, path 반환', async (
   expect(r.json()).toEqual({ path: `${a.id}/a.png` });
   const o = storage.objects.get(`${a.id}/a.png`)!;
   expect(o.contentType).toBe('image/png');
-  expect(o.body.length).toBe(10);
-  expect((await up(a.token, { dataBase64: b64(20) })).statusCode).toBe(200);
-  expect(storage.objects.get(`${a.id}/a.png`)!.body.length).toBe(20);
+  expect(o.body.length).toBe(100);
+  expect((await up(a.token, { dataBase64: b64(200) })).statusCode).toBe(200);
+  expect(storage.objects.get(`${a.id}/a.png`)!.body.length).toBe(200);
 });
 
 test('5MB 경계: 5MB 통과, 초과·image/gif·잘못된 fileName·잘못된 base64 → 400', async () => {
@@ -81,6 +82,8 @@ test('5MB 경계: 5MB 통과, 초과·image/gif·잘못된 fileName·잘못된 b
     { dataBase64: '!!!notbase64' },
     { dataBase64: 'abc' },
     { dataBase64: '' },
+    { dataBase64: Buffer.alloc(100, 1).toString('base64') }, // 사진이 아닌 파일
+    { contentType: 'image/jpeg' }, // 내용은 PNG
   ]) {
     const r = await up(a.token, over);
     expect(r.statusCode, JSON.stringify(over).slice(0, 60)).toBe(400);

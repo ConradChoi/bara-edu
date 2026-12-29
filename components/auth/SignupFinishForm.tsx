@@ -202,7 +202,7 @@ export default function SignupFinishForm({ token, email, requestedLabel, remaini
           </Link>
           <p className="text-body text-ink-body break-keep">
             다른 방법:{' '}
-            <Link href={`/sign-up?email=${encodeURIComponent(email)}`} className={LINK_CLASS}>
+            <Link href="/sign-up" className={LINK_CLASS}>
               처음부터 다시 가입하기
             </Link>
           </p>

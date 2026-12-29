@@ -1,5 +1,6 @@
 'use client';
 
+import { clearSelfcheckTraces } from '@/components/diagnosis/selfcheck-draft';
 import { buttonClass, FOCUS } from '@/components/ui/Button';
 import FormDialog from '@/components/ui/FormDialog';
 import { WITHDRAWAL_REASONS } from '@/data/account-settings';
@@ -19,6 +20,7 @@ export default function WithdrawForm({ action }: { action: (formData: FormData) 
       submitLabel="탈퇴하기"
       tone="danger"
       action={action}
+      onSubmit={clearSelfcheckTraces}
     >
       <p className="break-keep text-body text-ink-body">되돌릴 수 없어요. 탈퇴 사유를 알려 주시면 서비스를 고치는 데 참고할게요.</p>
       <label className="flex flex-col gap-2 text-body-strong text-ink">

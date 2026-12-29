@@ -1,12 +1,15 @@
 import { submitDiagnosisLead } from '@/app/actions/diagnosis';
 import ChoiceField from '@/components/ui/ChoiceField';
+import ConsentNotice from '@/components/ui/ConsentNotice';
 import Notice from '@/components/ui/Notice';
 import SubmitButton from '@/components/ui/SubmitButton';
 import TextField from '@/components/ui/TextField';
+import { FOCUS } from '@/components/ui/Button';
+import { LEAD_CONSENT } from '@/data/consent-copy';
 import { INSTRUCTOR_CANDIDATE_DISCLAIMER } from '@/data/diagnosis/config';
 
 const ERROR_MESSAGE: Record<string, string> = {
-  validation: '이름·연락처와 연락 수신 동의를 확인해 주세요.',
+  validation: '이름·연락처를 적고 동의 칸에 표시했는지 확인해 주세요.',
   failed: '문의를 접수하지 못했어요. 잠시 후 다시 시도해 주세요.',
 };
 
@@ -57,9 +60,15 @@ export default function LeadForm({
           placeholder="010-0000-0000"
         />
         <TextField id="lead-message" name="message" label="한 줄 메모 (선택)" maxLength={100} placeholder="궁금한 점이나 하고 싶은 말을 남겨 주세요" />
-        <ChoiceField type="checkbox" name="consentContact" required>
-          연락 수신에 동의합니다 (필수)
-        </ChoiceField>
+        <div className="flex flex-col">
+          <ChoiceField type="checkbox" name="consentContact" aria-describedby="lead-consent" required>
+            <a href="/legal/privacy" target="_blank" className={`rounded-tag text-brand-700 underline underline-offset-4 ${FOCUS}`}>
+              개인정보 수집·이용
+            </a>
+            과 안내 연락에 동의합니다 (필수)
+          </ChoiceField>
+          <ConsentNotice id="lead-consent" items={LEAD_CONSENT} />
+        </div>
         <SubmitButton pendingLabel="신청하는 중이에요">안내받기 신청</SubmitButton>
       </form>
       <p className="break-keep text-small text-ink-muted">{INSTRUCTOR_CANDIDATE_DISCLAIMER}</p>

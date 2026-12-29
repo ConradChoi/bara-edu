@@ -23,7 +23,7 @@ const form = (fields: Record<string, string>) => {
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   return fd;
 };
-const GOOD = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', agreeTerms: 'on', agreePrivacy: 'on' };
+const GOOD = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', agreeTerms: 'on', agreePrivacy: 'on', ageConfirmed: 'on', noticeVersion: 'signup-v1' };
 const signup = (over: Record<string, string | undefined> = {}) => {
   // 확인 칸은 따로 지정하지 않으면 비밀번호와 같은 값(일치)으로 보낸다
   const f = { ...GOOD, ...(over.password !== undefined && !('passwordConfirm' in over) ? { passwordConfirm: over.password } : {}), ...over } as Record<string, string>;
@@ -50,6 +50,15 @@ test('signup 검증: 이름·이메일·비밀번호·동의 — 문구가 맞�
   expect(await signup({ agreeTerms: undefined })).toEqual({ error: '이용약관과 개인정보 수집·이용에 모두 동의해야 가입할 수 있어요' });
   expect(await signup({ agreePrivacy: undefined })).toEqual({ error: '이용약관과 개인정보 수집·이용에 모두 동의해야 가입할 수 있어요' });
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('signup: 만 14세 확인이 없거나 화면의 안내 버전이 지금과 다르면 API를 부르지 않고, 맞으면 동의 정보를 함께 보낸다', async () => {
+  expect(await signup({ ageConfirmed: undefined })).toEqual({ error: expect.stringContaining('만 14세 이상만') });
+  for (const noticeVersion of [undefined, 'signup-v0']) expect(await signup({ noticeVersion })).toEqual({ error: expect.stringContaining('동의 안내가 바뀌었어요') });
+  expect(fetchMock).not.toHaveBeenCalled();
+  fetchMock.mockResolvedValue(json(200, { status: 'pending_confirmation' }));
+  await signup();
+  expect(sentBody().consent).toEqual({ ageConfirmed: true, noticeVersion: 'signup-v1' });
 });
 
 test('signup: 비밀번호 확인이 비었거나 다르면 서버에서도 막는다(API 호출 없음, 공백까지 그대로 비교)', async () => {

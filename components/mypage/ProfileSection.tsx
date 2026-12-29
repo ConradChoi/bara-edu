@@ -1,11 +1,15 @@
-import { changePassword, updateContactInfo, withdraw } from '@/app/actions/account';
+import { changePassword, deleteContactInfo, updateContactInfo, withdraw } from '@/app/actions/account';
 import PhotoField from '@/components/enrollment/PhotoField';
 import PasswordChangeForm from '@/components/mypage/PasswordChangeForm';
 import { CARD } from '@/components/mypage/styles';
 import WithdrawForm from '@/components/mypage/WithdrawForm';
-import { FOCUS } from '@/components/ui/Button';
+import { buttonClass, FOCUS } from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import ChoiceField from '@/components/ui/ChoiceField';
+import ConsentNotice from '@/components/ui/ConsentNotice';
 import SubmitButton from '@/components/ui/SubmitButton';
 import TextField from '@/components/ui/TextField';
+import { CONTACT_CONSENT } from '@/data/consent-copy';
 import { WITHDRAW_NOTE } from '@/data/diagnosis/consent-copy';
 import { phoneHref, siteConfig } from '@/data/site-config';
 
@@ -57,8 +61,34 @@ export default function ProfileSection({
         <form action={updateContactInfo} className="mt-4 flex max-w-[560px] flex-col gap-5">
           <TextField id="address" name="address" label="주소" defaultValue={address ?? ''} autoComplete="street-address" />
           <PhotoField hasPhoto={hasPhoto} optional serverError={photoError} />
+          {!address && !hasPhoto && (
+            <div className="flex flex-col">
+              <ChoiceField type="checkbox" name="agreeContact" aria-describedby="contact-consent" required>
+                개인정보 수집·이용에 동의해요 (필수)
+              </ChoiceField>
+              <ConsentNotice id="contact-consent" items={CONTACT_CONSENT} />
+            </div>
+          )}
           <SubmitButton pendingLabel="저장하는 중이에요">저장하기</SubmitButton>
         </form>
+        {(address || hasPhoto) && (
+          <div className="mt-6 flex flex-col items-start gap-3 border-t border-line pt-5">
+            <p className="break-keep text-body text-ink-body">더 필요하지 않으면 저장된 주소와 사진을 지울 수 있어요.</p>
+            <ConfirmDialog
+              triggerLabel="주소와 사진 지우기"
+              triggerClassName={`cursor-pointer ${buttonClass({ variant: 'secondary', size: 'md' })}`}
+              title="저장된 주소와 사진을 지울까요?"
+              description="되돌릴 수 없어요. 아직 받지 않은 수료증·자격증이 있으면 발급에 필요할 수 있어요. 그때는 다시 등록해 주세요."
+              confirmLabel="지우기"
+              pendingLabel="지우는 중이에요"
+              tone="danger"
+              look="renewal"
+              describe
+              initialFocus="cancel"
+              action={deleteContactInfo}
+            />
+          </div>
+        )}
       </section>
 
       <section className={CARD}>

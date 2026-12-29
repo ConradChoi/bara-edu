@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { withService, type Tx } from '../db/context.js';
 import { verifyPassword } from './passwords.js';
 import { invalidateEmailTokensIn, lockUserTokensIn } from './tokens.js';
+import { recordSignupConsentIn } from './consent.js';
 import { createSessionIn } from './sessions.js';
 
 // 가입 링크(가입 시도 하나에 묶인 confirm 토큰)의 상태 판정과 확정. 계약: docs/02-design/features/bara-edu-lms.signup-verify-password.api.md
@@ -134,6 +135,7 @@ export async function completeSignup(pool: pg.Pool, ttlDays: number, token: stri
       [reserved.userId, mine.password_hash, JSON.stringify(meta)],
     );
     await tx.query('update public.profiles set name = $2, phone = $3 where id = $1', [reserved.userId, mine.name, mine.phone]);
+    await recordSignupConsentIn(tx, mine.id); // 아래에서 시도를 지우기 전에 옮긴다
     // 같은 계정의 다른 시도(비밀번호 해시 포함)와 링크는 모두 무효: 시도는 지우고, 토큰은 사용 처리한다(옛 링크는 done으로 보인다)
     await invalidateEmailTokensIn(tx, reserved.userId, 'confirm');
     await tx.query('delete from auth.signup_attempts where user_id = $1', [reserved.userId]);

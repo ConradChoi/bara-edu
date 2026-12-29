@@ -15,6 +15,8 @@ type FormDialogProps = {
   // 'renewal': 사용자 화면의 새 디자인. 기본값은 관리자 화면 모양 그대로다.
   look?: 'renewal';
   action: (formData: FormData) => void | Promise<void>;
+  // 보내기 직전에 브라우저에서 할 일(예: 이 기기에 남은 값 지우기)
+  onSubmit?: () => void;
   children: ReactNode;
 };
 
@@ -31,6 +33,7 @@ export default function FormDialog({
   tone = 'neutral',
   look,
   action,
+  onSubmit,
   children,
 }: FormDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -54,7 +57,7 @@ export default function FormDialog({
         {/* multipart/form-data는 파일 입력이 없는 폼에도 문제 없이 동작해, 이 컴포넌트를
             공용으로 쓰면서도 파일 업로드가 필요한 호출부(사진 첨부 등)를 특별 취급할
             필요가 없다(courses/[slug]/apply 폼과 동일 방식, 2026-09-16). */}
-        <form action={action} encType="multipart/form-data" className={renewal ? DIALOG_PANEL : `flex ${widthClassName} flex-col gap-4 p-5`}>
+        <form action={action} onSubmit={onSubmit} encType="multipart/form-data" className={renewal ? DIALOG_PANEL : `flex ${widthClassName} flex-col gap-4 p-5`}>
           <h2 id={renewal ? titleId : undefined} className={renewal ? 'text-title-3 text-ink' : 'text-[15px] font-semibold text-n-9'}>
             {title}
           </h2>

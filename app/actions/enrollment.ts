@@ -6,6 +6,7 @@ import { createClient } from '@/lib/db/server';
 import { isRecruiting } from '@/lib/recruit';
 import { applyEnrollment } from '@/lib/db/enrollment';
 import { uploadMemberPhoto } from '@/lib/db/storage';
+import { applyNoticeVersion } from '@/data/consent-copy';
 
 const PHOTO_ERROR = { 'too-large': 'photo-too-large', invalid: 'photo-invalid', failed: 'photo-failed' } as const;
 
@@ -39,6 +40,10 @@ export async function applyToCourse(courseId: string, slug: string, formData: Fo
     .eq('id', courseId)
     .maybeSingle();
   if (!course) redirect(`/courses/${slug}`);
+
+  // 화면을 열어 둔 사이 강좌 설정이나 안내 문구가 바뀌었으면, 보지 않은 문구에 동의한 것으로 기록하지 않는다.
+  const noticeVersion = applyNoticeVersion(course!.requires_certificate_info);
+  if (formData.get('noticeVersion') !== noticeVersion) redirect(`/courses/${slug}/apply?error=notice-changed`);
 
   // 1) 중복 신청·모집 마감·정원 초과는 사진 업로드와 profiles 갱신보다 먼저 확인한다 — 어차피 거절될 신청이 주소·사진만
   //    저장하고 끝나는 일이 없게 한다(2026-11-25). 여기는 빠른 사전 확인이고, 최종 판단은 아래 3)에서 API가 한다.
@@ -85,7 +90,7 @@ export async function applyToCourse(courseId: string, slug: string, formData: Fo
   }
 
   // 3) 최종 검증과 기록: 강좌 행을 잠근 한 트랜잭션에서 중복·모집 상태·정원을 다시 보고 쓴다(동시 신청·그 사이의 마감 반영).
-  const outcome = await applyEnrollment(courseId);
+  const outcome = await applyEnrollment(courseId, noticeVersion);
   if (outcome === 'unauthenticated' || outcome === 'inactive') redirect('/sign-in');
   if (outcome === 'conflict' || outcome === 'failed') redirect(`/courses/${slug}/apply?error=conflict`);
   if (outcome === 'ok') redirect(`/courses/${slug}/apply/done`);

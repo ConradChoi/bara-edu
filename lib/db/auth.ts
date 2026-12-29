@@ -14,7 +14,7 @@ export type SessionInfo = {
   renewed?: boolean;
 };
 
-export type SignUpInput = { email: string; password: string; name: string; phone: string | null };
+export type SignUpInput = { email: string; password: string; name: string; phone: string | null; consent: { ageConfirmed: true; noticeVersion: string } };
 // 실패 사유: 429는 IP 한도(요청이 많음), 400은 API 입력 검증, 503은 연결 불가 — 화면이 문구를 나눌 수 있게 구분한다.
 export type FailReason = 'rate_limited' | 'validation' | 'unavailable' | 'failed';
 // field: API가 400으로 문제 삼은 입력 칸(있을 때만)
@@ -193,6 +193,12 @@ export async function withdrawAccount(reason: string, detail: string | null): Pr
   if (r.ok) return { ok: true };
   if (r.status === 409 && r.error.message === 'active_enrollment') return { ok: false, reason: 'active_enrollment' };
   return { ok: false, reason: isDeadSession(r) ? 'unauthenticated' : 'failed' };
+}
+
+// 저장한 주소와 자격증용 사진을 지운다. 사진 파일을 못 지우면 API가 아무것도 바꾸지 않고 실패를 돌려준다.
+export async function deleteContactInfo(): Promise<{ ok: true } | { ok: false; reason: 'unauthenticated' | 'failed' }> {
+  const r = await apiFetch('/v1/account/contact/delete', { method: 'POST', session: await readSession(), body: {} });
+  return r.ok ? { ok: true } : { ok: false, reason: isDeadSession(r) ? 'unauthenticated' : 'failed' };
 }
 
 // 409 password_not_set: 가입을 마무리하지 않아 비밀번호가 없는 계정은 관리자도 대신 인증할 수 없다(대표 결정 5).

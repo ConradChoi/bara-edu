@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import PendingClaimRedirect from '@/components/auth/PendingClaimRedirect';
+import PendingClaimNotice from '@/components/auth/PendingClaimNotice';
 import ApplicationList from '@/components/mypage/ApplicationList';
 import CertificateList from '@/components/mypage/CertificateList';
 import DiagnosisList from '@/components/mypage/DiagnosisList';
@@ -18,13 +18,16 @@ export const metadata: Metadata = { title: '내 강의실 | 바라 평생교육�
 const SETTINGS_SUCCESS_MESSAGE: Record<string, string> = {
   password: '비밀번호를 바꿨어요.',
   contact: '주소와 사진을 저장했어요.',
+  'contact-deleted': '저장된 주소와 사진을 지웠어요.',
 };
 
 const SETTINGS_ERROR_MESSAGE: Record<string, string> = {
   'password-validation': '새 비밀번호는 8자 이상 200자 이하여야 하고, 확인 칸과 같아야 해요.',
   'current-password-wrong': '현재 비밀번호가 맞지 않아요.',
   ...PHOTO_MESSAGES,
+  'contact-consent': '주소와 사진을 저장하려면 개인정보 수집·이용에 동의해 주세요.',
   'photo-failed': '사진을 저장하는 곳에 문제가 생겨 올리지 못했어요. 잠시 후 다시 시도해 주세요.',
+  'contact-delete-failed': '지우지 못했어요. 주소와 사진은 그대로 있어요. 잠시 후 다시 시도해 주세요.',
   failed: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
 };
 
@@ -71,11 +74,11 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<S
       <div className="flex min-w-0 flex-col gap-4">
         {welcome === '1' && (
           <>
-            <PendingClaimRedirect />
             <Notice tone="positive">
               <p className="text-body-strong">가입이 끝났어요. 바라 평생교육원에 오신 것을 환영해요.</p>
               <p className="mt-1">다음부터는 이메일과 방금 입력한 비밀번호로 로그인해요.</p>
             </Notice>
+            <PendingClaimNotice />
           </>
         )}
         {withdrawNotice && (

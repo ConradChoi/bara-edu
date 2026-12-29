@@ -1,11 +1,13 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/db/server';
-import { changePassword as changeLoginPassword, withdrawAccount, type WithdrawResult } from '@/lib/db/auth';
+import { changePassword as changeLoginPassword, deleteContactInfo as deleteContactInfoApi, withdrawAccount, type WithdrawResult } from '@/lib/db/auth';
 import { clearSession } from '@/lib/db/session-cookie';
 import { uploadMemberPhoto } from '@/lib/db/storage';
 import { WITHDRAWAL_REASONS } from '@/data/account-settings';
+import { RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
 import { LIMITS } from '@/lib/form-messages';
 
 const PHOTO_ERROR = { 'too-large': 'photo-too-large', invalid: 'photo-invalid', failed: 'photo-failed' } as const;
@@ -36,6 +38,8 @@ export async function withdraw(formData: FormData) {
   }
 
   await clearSession();
+  // 이 기기를 다음에 쓰는 사람에게 자가진단 결과가 연결되지 않게 제출 표시도 지운다(로그아웃과 같다).
+  (await cookies()).delete({ name: RECENT_SUBMIT_COOKIE, path: '/' });
   redirect('/?withdrawn=1');
 }
 
@@ -84,6 +88,9 @@ export async function updateContactInfo(formData: FormData) {
 
   const photoFile = formData.get('photo') as File | null;
   let photoPath = profile.photo_path;
+  // 저장된 값이 없으면 새로 받는 것이라 동의가 필요하다(있던 값을 바꾸는 것은 신청 때 받은 동의로 충분하다).
+  const isNew = !profile.address && !profile.photo_path && (addressInput || photoFile?.size);
+  if (isNew && formData.get('agreeContact') !== 'on') redirect('/my?settingsError=contact-consent');
   if (photoFile && photoFile.size > 0) {
     const uploaded = await uploadMemberPhoto(photoFile);
     if ('error' in uploaded) redirect(`/my?settingsError=${PHOTO_ERROR[uploaded.error]}`);
@@ -98,4 +105,11 @@ export async function updateContactInfo(formData: FormData) {
   if (error) redirect('/my?settingsError=failed');
 
   redirect('/my?settingsSuccess=contact');
+}
+
+// 저장한 주소·자격증용 사진 지우기(마이페이지 "내 정보"). 사진 파일까지 API가 한 번에 지운다.
+export async function deleteContactInfo() {
+  const r = await deleteContactInfoApi().catch(() => ({ ok: false, reason: 'failed' }) as const);
+  if (r.ok) redirect('/my?settingsSuccess=contact-deleted');
+  redirect(r.reason === 'unauthenticated' ? '/sign-in' : '/my?settingsError=contact-delete-failed');
 }

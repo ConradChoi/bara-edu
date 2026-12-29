@@ -8,6 +8,7 @@ import type { MailMessage } from '../mail/mailer.js';
 import { WITHDRAWAL_REASON_KEYS } from './withdraw-reasons.js';
 import { withdrawAccount } from './withdraw.js';
 import { changePassword, confirmEmailAsAdmin, listConfirmations, login, requestReset, resendConfirmation, resetPassword, sendResetAsAdmin, signup } from './service.js';
+import { signupConsent } from './consent.js';
 import { checkSignupLink, completeSignup } from './signup-link.js';
 import { registerMfaRoutes } from './mfa-routes.js';
 import { LogFailed } from './mfa.js';
@@ -29,6 +30,8 @@ const signupBody = z.object({
   name: z.string().trim().min(2).max(100),
   phone: z.string().trim().max(30).nullish(),
   origin: z.string(),
+  // 선택인 이유: API를 먼저 배포하는 동안 옛 화면의 가입 요청도 받는다
+  consent: signupConsent.optional(),
 });
 const resendBody = z.object({ email, origin: z.string() });
 const completeBody = z.object({ token: z.string().min(1).max(200), password: z.string().min(1).max(200) });
@@ -251,6 +254,17 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       // userId(가명 식별자)와 오류 이름만 — 이메일·사진 내용은 남기지 않는다. 남은 파일은 매일 사진 정리 작업(purge_withdrawn_photos)이 다시 지운다.
       req.log.error({ userId, errorName: err instanceof Error ? err.name : 'unknown' }, 'withdraw photo removal failed');
     }
+    return { ok: true };
+  });
+
+  // 저장한 주소·자격증용 사진 지우기. 파일을 못 지우면 DB도 되돌려 회원이 다시 누를 수 있게 한다.
+  app.post('/v1/account/contact/delete', async (req, reply) => {
+    const userId = req.auth.userId;
+    if (!userId) return sendError(reply, 'unauthenticated', '로그인이 필요합니다.');
+    await withUser(app.deps.pool, userId, async (tx) => {
+      await tx.query('update profiles set address = null, photo_path = null where id = $1', [userId]);
+      await app.deps.storage.remove(`${userId}/photo`);
+    });
     return { ok: true };
   });
 

@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signup, login, type AuthFormState } from '@/app/actions/auth';
-import { SIGNUP_CONSENT } from '@/data/consent-copy';
+import { SIGNUP_CONSENT, SIGNUP_NOTICE_VERSION } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 import ResendConfirmationForm from '@/components/auth/ResendConfirmationForm';
 import PasswordField from '@/components/auth/PasswordField';
@@ -28,21 +28,20 @@ const initialState: AuthFormState = undefined;
 type AuthFormProps = {
   mode: 'signup' | 'signin';
   redirectTo?: string;
-  // 가입 폼의 이메일 칸 미리 채움(가입 마무리 화면의 "처음부터 다시 가입하기"가 넘김)
-  defaultEmail?: string;
 };
 
-export default function AuthForm({ mode, redirectTo, defaultEmail }: AuthFormProps) {
+export default function AuthForm({ mode, redirectTo }: AuthFormProps) {
   const isSignup = mode === 'signup';
   const [state, formAction, pending] = useActionState(isSignup ? signup : login, initialState);
   // 오류 응답 뒤에도 남기려고 제어 입력으로 둔다(React는 액션이 끝나면 나머지 칸을 비운다).
   // 로그인 비밀번호만 비운다 — 틀렸을 때 새로 적게.
-  const [email, setEmail] = useState(isSignup ? (defaultEmail ?? '') : '');
+  const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   // 체크 칸은 checked로 두면 액션 뒤 초기화 때 화면에서만 풀린다. defaultChecked로 두면 고른 값으로 초기화된다.
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   // 두 비밀번호 칸의 [보기]는 같은 상태를 공유한다 — 어느 쪽을 눌러도 두 칸이 함께 보이고 숨겨진다(대표 판단).
@@ -169,6 +168,10 @@ export default function AuthForm({ mode, redirectTo, defaultEmail }: AuthFormPro
             onChange={(e) => setPhone(e.target.value)}
           />
           <div className="flex flex-col">
+            <input type="hidden" name="noticeVersion" value={SIGNUP_NOTICE_VERSION} />
+            <ChoiceField type="checkbox" name="ageConfirmed" required defaultChecked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)}>
+              만 14세 이상이에요 (필수)
+            </ChoiceField>
             <ChoiceField type="checkbox" name="agreeTerms" required defaultChecked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)}>
               <Link href="/legal/terms" target="_blank" className={LINK_INLINE_CLASS}>
                 이용약관

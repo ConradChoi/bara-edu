@@ -8,6 +8,7 @@ const calls: { label: string; init: Init }[] = [];
 let failAt: string | string[] | null = null;
 let failWith = { status: 500, code: 'internal', message: 'x' };
 let photoPath: string | null = `${UID}/photo`;
+let address: string | null = '서울';
 
 const label = (path: string, init: Init) => (path === '/v1/query' ? `${init.body?.action}:${init.body?.table}` : path);
 const ok = (data: unknown): Res => ({ ok: true, data });
@@ -24,7 +25,7 @@ const apiFetch = vi.fn(async (path: string, init: Init): Promise<Res> => {
     case 'select:enrollments':
       return ok({ data: [] });
     case 'select:profiles':
-      return ok({ data: { photo_path: photoPath, address: '서울', role: 'learner' } });
+      return ok({ data: { photo_path: photoPath, address, role: 'learner' } });
     case 'update:profiles':
       return ok({ data: null });
     case '/v1/storage/member-photos':
@@ -43,7 +44,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-import { updateContactInfo, withdraw } from '@/app/actions/account';
+import { deleteContactInfo, updateContactInfo, withdraw } from '@/app/actions/account';
 import { memberPhotoSignedUrl, uploadMemberPhoto } from '@/lib/db/storage';
 
 const form = (fields: Record<string, string | File>) => {
@@ -65,6 +66,7 @@ beforeEach(() => {
   failAt = null;
   failWith = { status: 500, code: 'internal', message: 'x' };
   photoPath = `${UID}/photo`;
+  address = '서울';
   apiFetch.mockClear();
   store.delete.mockClear();
 });
@@ -78,6 +80,7 @@ test('withdraw: /v1/account/withdraw 한 번만 호출하고 쿠키를 지운 �
     body: { reason: 'no_longer_needed', detail: '이유' },
   });
   expect(store.delete).toHaveBeenCalledWith('bara_session');
+  expect(store.delete).toHaveBeenCalledWith({ name: 'bara_selfcheck_recent_token', path: '/' });
 });
 
 test('withdraw: 상세 사유가 없으면 detail은 null', async () => {
@@ -155,4 +158,31 @@ test('서명 URL·삭제: 성공 값과 실패 시 null/false', async () => {
   });
   apiFetch.mockResolvedValueOnce({ ok: false, status: 403, error: { code: 'forbidden', message: 'x' } });
   expect(await memberPhotoSignedUrl(`${UID}/photo`)).toBeNull();
+});
+
+test('주소·사진 지우기: API 한 번으로 끝내고 결과를 알린다', async () => {
+  expect(await run(deleteContactInfo())).toBe('REDIRECT:/my?settingsSuccess=contact-deleted');
+  expect(steps()).toEqual(['/v1/account/contact/delete']);
+  expect(calls[0].init).toMatchObject({ method: 'POST', session: 'tok' });
+  failAt = '/v1/account/contact/delete';
+  expect(await run(deleteContactInfo())).toBe('REDIRECT:/my?settingsError=contact-delete-failed');
+  failWith = { status: 401, code: 'unauthenticated', message: 'x' };
+  expect(await run(deleteContactInfo())).toBe('REDIRECT:/sign-in');
+  apiFetch.mockRejectedValueOnce(new Error('down'));
+  expect(await run(deleteContactInfo())).toBe('REDIRECT:/my?settingsError=contact-delete-failed');
+});
+
+test('사진 업로드: API가 사진으로 읽지 못하면(400) 다른 사진을 고르라고 안내한다', async () => {
+  failAt = '/v1/storage/member-photos';
+  failWith = { status: 400, code: 'validation', message: 'x' };
+  expect(await uploadMemberPhoto(jpeg(16))).toEqual({ error: 'invalid' });
+});
+
+test('내 정보: 저장된 주소·사진이 없는 회원이 새로 적을 때는 동의가 있어야 저장한다', async () => {
+  photoPath = address = null;
+  expect(await run(updateContactInfo(form({ address: '새 주소', photo: jpeg(16) })))).toBe('REDIRECT:/my?settingsError=contact-consent');
+  expect(steps()).not.toContain('update:profiles');
+  expect(steps()).not.toContain('/v1/storage/member-photos');
+  expect(await run(updateContactInfo(form({ address: '새 주소', agreeContact: 'on' })))).toBe('REDIRECT:/my?settingsSuccess=contact');
+  expect(steps()).toContain('update:profiles');
 });

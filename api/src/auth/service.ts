@@ -10,9 +10,10 @@ import { revokeOtherSessionsIn } from './sessions.js';
 import type { MfaMode } from '../config.js';
 import { loginOutcomeIn } from './mfa.js';
 import { planAlertsIn, selfOnlySuffix } from './mfa-alerts.js';
+import { attemptConsentIn, type SignupConsent } from './consent.js';
 import { MAX_ATTEMPTS_PER_USER, MAX_PASSWORD_TRIES } from './signup-link.js';
 
-type SignupInput = { email: string; password: string; name: string; phone?: string | null; origin: string };
+type SignupInput = { email: string; password: string; name: string; phone?: string | null; origin: string; consent?: SignupConsent };
 
 const confirmLink = (origin: string, token: string) => `${origin}/auth/confirm?token=${token}`;
 
@@ -27,8 +28,8 @@ const UNDELIVERABLE = /@deleted\.invalid$/;
 // 가입 시도 하나를 저장하고 그 시도에 묶인 인증 링크(토큰)를 발급한다. 호출한 트랜잭션 안에서 쓴다.
 async function addAttemptIn(tx: Tx, userId: string, passwordHash: string, input: SignupInput): Promise<string> {
   const a = await tx.query<{ id: string }>(
-    'insert into auth.signup_attempts (user_id, password_hash, name, phone) values ($1, $2, $3, $4) returning id',
-    [userId, passwordHash, input.name, input.phone ? input.phone : null],
+    'insert into auth.signup_attempts (user_id, password_hash, name, phone, consent) values ($1, $2, $3, $4, $5::jsonb) returning id',
+    [userId, passwordHash, input.name, input.phone ? input.phone : null, await attemptConsentIn(tx, input.consent)],
   );
   return issueEmailTokenIn(tx, userId, 'confirm', a.rows[0].id);
 }
@@ -206,6 +207,7 @@ export async function resetPassword(pool: pg.Pool, deliver: MailDeliver, token: 
     await lockUserSignupIn(tx, owner);
     const id = await consumeEmailTokenIn(tx, token, 'recovery'); // 잠금을 기다리는 사이 쓰였을 수 있어 다시 소모한다
     if (!id) return null;
+    // 이 재설정으로 가입이 끝나도 시도의 동의는 기록하지 않는다 — 남이 이 이메일로 만든 시도일 수 있어 본인의 동의라고 볼 수 없다.
     const u = await tx.query<{ email: string }>(
       'update auth.users set encrypted_password = $2, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where id = $1 returning email',
       [id, newHash],
