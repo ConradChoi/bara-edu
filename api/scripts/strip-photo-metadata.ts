@@ -11,7 +11,7 @@ import { loadConfig } from '../src/config.js';
 import { createPool } from '../src/db/pool.js';
 import { withService } from '../src/db/context.js';
 import { stripPhotoMetadata, type PhotoType } from '../src/storage/photo-metadata.js';
-import { resolveServiceKey } from '../src/secrets.js';
+import { resolveMfaKeyring, resolveServiceKey } from '../src/secrets.js';
 import { S3Storage } from '../src/storage/s3.js';
 import type { Storage } from '../src/storage/storage.js';
 
@@ -58,7 +58,7 @@ export async function stripStoredPhotos(pool: pg.Pool, storage: Storage, apply: 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const config = loadConfig(process.env, { serviceKey: await resolveServiceKey(process.env) });
+  const config = loadConfig(process.env, { serviceKey: await resolveServiceKey(process.env), mfaKeyring: await resolveMfaKeyring(process.env) });
   if (!config.s3Bucket) throw new Error('S3_BUCKET is required');
   const pool = createPool(config.databaseUrl);
   try {
