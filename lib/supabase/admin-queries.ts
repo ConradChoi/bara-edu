@@ -845,6 +845,8 @@ export async function getAdminMembers(params?: {
   q?: string;
   status?: ProfileStatus | 'all';
   role?: UserRole | 'all';
+  // 회원 관리 화면만 쓴다. 주지 않으면 숨긴 회원도 함께 준다(수료 관리 등 다른 화면에는 숨기기가 영향을 주지 않는다).
+  hidden?: 'exclude' | 'only';
 }): Promise<AdminMemberListItem[]> {
   const supabase = await createClient();
   let query = supabase
@@ -857,6 +859,8 @@ export async function getAdminMembers(params?: {
   // role='admin'만 보도록 분리한다 — 이전에는 이 필터가 없어 두 목록이 한 화면에
   // 섞여 있었다(관리자 요청, 2026-08-25).
   if (params?.role && params.role !== 'all') query = query.eq('role', params.role);
+  if (params?.hidden === 'exclude') query = query.is('hidden_at', null);
+  if (params?.hidden === 'only') query = query.not('hidden_at', 'is', null);
   if (params?.q) {
     // PostgREST의 or= 필터 문법은 ','와 '()'가 구조적 의미를 가진다 — 검색어에 그대로
     // 두면 의도하지 않은 조건이 주입될 수 있어 제거한다(security-officer 점검, 2026-08-08).
@@ -887,6 +891,18 @@ export async function getAdminMembers(params?: {
       emailConfirmed: confirmedAt === undefined ? null : confirmedAt !== null,
     };
   });
+}
+
+// 신청·수료 기록이 있는 회원(삭제할 수 없는 회원). 화면 안내용이고, 실제 판정은 삭제 API가 다시 한다.
+export async function getMemberIdsWithHistory(): Promise<Set<string>> {
+  const supabase = await createClient();
+  const rows = await Promise.all([supabase.from('enrollments').select('user_id'), supabase.from('certificates').select('user_id')]);
+  const ids = new Set<string>();
+  for (const { data, error } of rows) {
+    if (error) throw new Error(error.message);
+    for (const r of data as { user_id: string }[]) ids.add(r.user_id);
+  }
+  return ids;
 }
 
 export type AdminMemberDetail = {

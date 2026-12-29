@@ -38,13 +38,14 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => ({ value: 'admin-tok' }), set: vi.fn(), delete: vi.fn() }),
   headers: async () => ({ get: (k: string) => (k === 'host' ? 'bara-edu.kr' : null) }),
 }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT:${to}`);
   },
 }));
 
-import { confirmMemberEmail, sendPasswordResetEmail } from '@/app/actions/admin-members';
+import { confirmMemberEmail, deleteMember, sendPasswordResetEmail, setMemberHidden } from '@/app/actions/admin-members';
 import { getUnconfirmedMemberStats } from '@/lib/supabase/admin-queries';
 
 const run = (p: Promise<unknown>) => p.then(() => 'no redirect', (e: Error) => e.message);
@@ -109,4 +110,34 @@ test('인증 상태: confirmations 실패 시 캐시하지 않고, 성공 시 �
   const confirmations = to('/v1/admin/users/confirmations');
   expect(confirmations).toHaveLength(2);
   expect(confirmations[1].init).toMatchObject({ method: 'GET', session: 'admin-tok' });
+});
+
+// ---- 숨기기·삭제 ----
+const VIEW = { q: '홍 길동', status: 'active' } as const;
+const BACK = `/admin/members?q=${encodeURIComponent('홍 길동').replace('%20', '+')}&status=active`;
+
+test('숨기기: API를 부르고 보던 검색 조건으로 돌아간다', async () => {
+  expect(await run(setMemberHidden(MEMBER, true, VIEW))).toBe(`REDIRECT:${BACK}&done=hidden`);
+  expect(to(`/v1/admin/users/${MEMBER}/hidden`)[0].init).toMatchObject({ method: 'POST', session: 'admin-tok', body: { hidden: true } });
+  overrides.set(`/v1/admin/users/${MEMBER}/hidden`, { ok: false, status: 409, error: { code: 'conflict', message: 'target_is_admin' } });
+  expect(await run(setMemberHidden(MEMBER, false, { q: '', status: 'hidden' }))).toBe('REDIRECT:/admin/members?status=hidden&error=target_is_admin');
+});
+
+test('삭제: 사유가 없으면 API를 부르지 않고, 성공하면 목록으로 돌아간다', async () => {
+  const path = `/v1/admin/users/${MEMBER}/delete`;
+  expect(await deleteMember(MEMBER, VIEW, { reason: '', memo: '', identityChecked: false })).toEqual({ error: '삭제 사유를 골라 주세요.' });
+  expect(to(path)).toHaveLength(0);
+  expect(await run(deleteMember(MEMBER, VIEW, { reason: 'spam', memo: '  ', identityChecked: false }))).toBe(`REDIRECT:${BACK}&done=deleted`);
+  expect(to(path)[0].init).toMatchObject({ method: 'POST', session: 'admin-tok', body: { reason: 'spam', memo: null, identityChecked: false } });
+});
+
+test.each([
+  [409, 'conflict', 'has_history', /회원 탈퇴를 안내/],
+  [503, 'unavailable', 'photo_failed', /사진을 지우지 못해/],
+  [400, 'validation', 'memo_has_pii', /전화번호·이메일/],
+  [404, 'not_found', 'x', /이미 삭제된/],
+  [500, 'internal', 'x', /처리하지 못했어요/],
+])('삭제 실패 %s %s → 이유를 값으로 돌려준다', async (status, code, message, text) => {
+  overrides.set(`/v1/admin/users/${MEMBER}/delete`, { ok: false, status, error: { code, message } });
+  expect((await deleteMember(MEMBER, VIEW, { reason: 'spam', memo: '', identityChecked: false })).error).toMatch(text);
 });

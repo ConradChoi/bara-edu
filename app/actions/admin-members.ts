@@ -3,11 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isNameChanged, isPhoneChanged, normalizeName, normalizePhone, REASONS, type ProfileSaveInput, type SaveOutcome } from '@/lib/admin-profile-edit';
-import { listMemberProfileEditsApi, updateMemberProfileApi, type ProfileEditItem, type UpdateMemberProfileInput, type UpdateMemberProfileResult } from '@/lib/db/admin-profile';
+import { deleteMemberApi, listMemberProfileEditsApi, setMemberHiddenApi, updateMemberProfileApi, type ProfileEditItem, type UpdateMemberProfileInput, type UpdateMemberProfileResult } from '@/lib/db/admin-profile';
 import { adminConfirmEmail, adminSendReset } from '@/lib/db/auth';
 import { ADMIN_RESET_REASONS, adminResetMfa, type AdminResetReason } from '@/lib/db/mfa';
 import { isOtp, kstWhen, normalizeOtp } from '@/lib/mfa-format';
 import type { AdminResetField, AdminResetState } from '@/lib/mfa-setup-types';
+import { isDeleteReason, memberError, memberFilter, memberListUrl, type MemberListView } from '@/lib/member-delete';
 import { getSiteOrigin } from '@/lib/site-origin';
 import { logAdminAccess } from '@/lib/supabase/admin-queries';
 import { requireAdminClient } from '@/lib/supabase/require-admin';
@@ -189,4 +190,33 @@ export async function resetAdminMfa(targetId: string, _prev: AdminResetState, fo
     default:
       return { done: false, notice: 'failed' };
   }
+}
+
+// ---- 회원 숨기기·삭제 (docs/02-design/features/bara-edu-lms.admin-member-hide-delete.md) ----
+// 대상 검사와 접속 기록은 API가 같은 트랜잭션에서 한다. 성공하면 보던 검색 조건 그대로 목록으로 돌아간다.
+const cleanView = (v: MemberListView): MemberListView => ({ q: isStr(v?.q) ? v.q : '', status: memberFilter(v?.status) });
+
+export async function setMemberHidden(memberId: string, hidden: boolean, view: MemberListView) {
+  await requireAdminClient();
+  const r = await setMemberHiddenApi(String(memberId), hidden === true);
+  if (!r.ok && r.reason === 'unauthenticated') redirect('/sign-in');
+  revalidatePath('/admin/members');
+  redirect(memberListUrl(cleanView(view), r.ok ? { done: hidden === true ? 'hidden' : 'shown' } : { error: r.reason }));
+}
+
+// 실패는 값으로 돌려줘 창 안에 이유를 보여 주고 적은 내용을 지킨다.
+export async function deleteMember(memberId: string, view: MemberListView, input: { reason: string; memo: string; identityChecked: boolean }): Promise<{ error: string }> {
+  await requireAdminClient();
+  if (!isStr(memberId) || !isDeleteReason(input?.reason)) return { error: memberError('reason') };
+  const r = await deleteMemberApi(memberId, {
+    reason: input.reason,
+    memo: isStr(input.memo) ? input.memo.trim() || null : null,
+    identityChecked: input.identityChecked === true,
+  });
+  if (!r.ok) {
+    if (r.reason === 'unauthenticated') redirect('/sign-in');
+    return { error: memberError(r.reason) };
+  }
+  revalidatePath('/admin/members');
+  redirect(memberListUrl(cleanView(view), { done: 'deleted' }));
 }

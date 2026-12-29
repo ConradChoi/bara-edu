@@ -80,6 +80,8 @@ create table if not exists profiles (
   withdrawn_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- 관리자 회원 목록에서 숨긴 시각(2026-12-29). 계정과 이용에는 영향이 없다.
+alter table profiles add column if not exists hidden_at timestamptz;
 
 -- 카테고리 (최대 3Depth, self-referencing)
 create table if not exists categories (
@@ -288,6 +290,7 @@ as $$
 begin
   if not is_admin() then
     new.role := old.role;
+    new.hidden_at := old.hidden_at;
     if old.status = 'active' and new.status = 'withdrawn' then
       -- 탈퇴 전환: withdraw()가 name/phone/email을 익명화 값으로 바꾸는 것을 허용한다.
       null;
@@ -1697,12 +1700,13 @@ $$;
 create table if not exists admin_access_logs (
   id uuid primary key default gen_random_uuid(),
   admin_id uuid not null references profiles(id),
-  target_user_id uuid references profiles(id) on delete set null,
+  target_user_id uuid, -- 회원 번호. 회원이 지워져도 기록에 남도록 FK를 두지 않는다(2026-12-29)
   action text not null, -- '조회' | '수정' | '삭제' | '다운로드' 등 수행업무
   detail text,
   ip_address text,
   created_at timestamptz not null default now()
 );
+alter table admin_access_logs drop constraint if exists admin_access_logs_target_user_id_fkey;
 create index if not exists admin_access_logs_admin_id_idx on admin_access_logs(admin_id);
 create index if not exists admin_access_logs_target_user_id_idx on admin_access_logs(target_user_id);
 create index if not exists admin_access_logs_created_at_idx on admin_access_logs(created_at);

@@ -12,6 +12,7 @@ import { signupConsent } from './consent.js';
 import { checkSignupLink, completeSignup } from './signup-link.js';
 import { registerMfaRoutes } from './mfa-routes.js';
 import { LogFailed } from './mfa.js';
+import { checkDeleteMemo, DELETE_REASONS, deleteMember, IDENTITY_REASONS, PhotoFailed, setMemberHidden } from './member-admin.js';
 import { isIP } from 'node:net';
 
 type SessionRow = {
@@ -45,6 +46,8 @@ const withdrawBody = z
   .object({ reason: z.enum(WITHDRAWAL_REASON_KEYS), detail: z.string().max(1000).nullish() })
   .strict();
 const sendResetBody = z.object({ origin: z.string() });
+const hiddenBody = z.object({ hidden: z.boolean() }).strict();
+const deleteBody = z.object({ reason: z.enum(DELETE_REASONS), memo: z.string().max(1000).nullish(), identityChecked: z.boolean().optional() }).strict();
 const idParam = z.object({ id: z.guid() });
 
 const INVALID = '요청 형식이 올바르지 않습니다.';
@@ -238,6 +241,41 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   app.get('/v1/admin/users/confirmations', async (req, reply) => {
     if (!(await requireAdmin(req, reply))) return reply;
     return { items: await listConfirmations(app.deps.pool) };
+  });
+
+  // 회원 숨기기·삭제: docs/02-design/features/bara-edu-lms.admin-member-hide-delete.md 5장
+  const memberResult = async (reply: FastifyReply, run: () => Promise<'ok' | 'not_found' | 'target_is_admin' | 'has_history'>) => {
+    try {
+      const r = await run();
+      if (r === 'ok') return { ok: true };
+      if (r === 'not_found') return sendError(reply, 'not_found', '회원을 찾을 수 없습니다.');
+      return sendError(reply, 'conflict', r);
+    } catch (err) {
+      if (err instanceof LogFailed) return sendError(reply, 'unavailable', 'log_failed');
+      if (err instanceof PhotoFailed) return sendError(reply, 'unavailable', 'photo_failed');
+      throw err;
+    }
+  };
+
+  app.post('/v1/admin/users/:id/hidden', async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return reply;
+    const params = idParam.safeParse(req.params);
+    const body = hiddenBody.safeParse(req.body);
+    if (!params.success || !body.success) return sendError(reply, 'validation', INVALID);
+    return memberResult(reply, () => setMemberHidden(app.deps.pool, req.auth.userId!, params.data.id, body.data.hidden, clientIp(req)));
+  });
+
+  app.post('/v1/admin/users/:id/delete', async (req, reply) => {
+    if (!(await requireAdmin(req, reply))) return reply;
+    const params = idParam.safeParse(req.params);
+    const body = deleteBody.safeParse(req.body);
+    if (!params.success || !body.success) return sendError(reply, 'validation', INVALID, fieldOf(body.error));
+    if (IDENTITY_REASONS.includes(body.data.reason) && body.data.identityChecked !== true) return sendError(reply, 'validation', 'not_checked', 'identityChecked');
+    const m = checkDeleteMemo(body.data.reason, body.data.memo);
+    if ('error' in m) return sendError(reply, 'validation', m.error, 'memo');
+    return memberResult(reply, () =>
+      deleteMember(app.deps.pool, app.deps.storage, { adminId: req.auth.userId!, memberId: params.data.id, reason: body.data.reason, memo: m.memo, ip: clientIp(req) }),
+    );
   });
 
   app.post('/v1/account/withdraw', async (req, reply) => {

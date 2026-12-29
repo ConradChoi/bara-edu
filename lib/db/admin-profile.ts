@@ -79,3 +79,21 @@ export async function listMemberProfileEditsApi(memberId: string, limit = 5): Pr
     return { ok: false, reason: 'failed' };
   }
 }
+
+// ---- 회원 숨기기·삭제. 계약: docs/02-design/features/bara-edu-lms.admin-member-hide-delete.md 5장 ----
+export type MemberActionResult = { ok: true } | { ok: false; reason: string };
+
+async function postMember(memberId: string, what: 'hidden' | 'delete', body: Record<string, unknown>): Promise<MemberActionResult> {
+  try {
+    const r = await apiFetch(`/v1/admin/users/${encodeURIComponent(memberId)}/${what}`, { method: 'POST', session: await readSession(), body });
+    if (r.ok) return { ok: true };
+    if (r.status === 401 && r.error.code === 'unauthenticated') return { ok: false, reason: 'unauthenticated' };
+    if (r.status === 404) return { ok: false, reason: r.error.code === 'not_found' ? 'not_found' : 'failed' };
+    return { ok: false, reason: r.status === 400 || r.status === 409 || r.status === 503 ? r.error.message : 'failed' };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+export const setMemberHiddenApi = (memberId: string, hidden: boolean) => postMember(memberId, 'hidden', { hidden });
+export const deleteMemberApi = (memberId: string, input: { reason: string; memo: string | null; identityChecked: boolean }) => postMember(memberId, 'delete', input);
