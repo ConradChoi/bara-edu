@@ -21,7 +21,7 @@ const ICON = {
 const CATEGORY_ICONS: [RegExp, string][] = [
   [/자격/, ICON.badge],
   [/IT|디지털/, ICON.laptop],
-  [/인재/, ICON.people],
+  [/인재(육성|개발|양성)/, ICON.people],
   [/종교/, ICON.candle],
 ];
 const categoryIcon = (name: string) => CATEGORY_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? ICON.book;
@@ -75,7 +75,7 @@ export default async function QuickLinks() {
                   <path d={link.icon} />
                 </svg>
               </span>
-              <span className="break-keep">{link.label}</span>
+              <span className="max-w-full break-keep [overflow-wrap:anywhere]">{link.label}</span>
             </Link>
           </li>
         ))}

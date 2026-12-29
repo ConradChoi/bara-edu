@@ -129,7 +129,7 @@ export function collectDescendantIds(categoryId: string, categories: Category[])
   return ids;
 }
 
-// 홈의 바로가기와 강좌 구역이 함께 부르므로 요청마다 한 번만 조회한다(React cache).
+// 한 화면에서 여러 번 불러도 요청마다 한 번만 조회한다(React cache).
 export const getPublicCourses = cache(async (categoryId?: string): Promise<Course[]> => {
   const supabase = await createClient();
   let query = supabase

@@ -89,6 +89,15 @@ test('바로가기: 분야마다 그림이 다르고, 모르는 분야는 책 �
   for (const name of names) seen.push(await icons(name));
   expect(new Set(seen).size).toBe(names.length);
   expect(await icons('새 분야')).toBe(seen[3]);
+  expect(seen[3]).toContain('M16 26.67c4-2.67'); // 책
+  expect(await icons('개인재무')).toBe(seen[3]);
+});
+
+test('바로가기: 분야 3개까지는 모바일 한 줄에 4개, 4개부터 5개', async () => {
+  q.getActiveCategoryTree.mockResolvedValue([...'123'].map((n) => cat(n)));
+  expect(await html(QuickLinks())).toContain('grid-cols-4');
+  q.getActiveCategoryTree.mockResolvedValue([...'1234'].map((n) => cat(n)));
+  expect(await html(QuickLinks())).toContain('grid-cols-5');
 });
 
 test('바로가기: 분야 조회가 실패하면 나머지 바로가기만', async () => {
