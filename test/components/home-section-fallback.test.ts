@@ -71,24 +71,32 @@ test('강좌 구역은 앞 5개까지만 보여 준다', async () => {
 
 const cat = (id: string, parentId: string | null = null) => ({ id, name: `분야${id}`, parentId, depth: parentId ? 2 : 1 });
 
-test('바로가기: 공개 강좌가 있는 최상위 분야 앞 3개', async () => {
-  q.getActiveCategoryTree.mockResolvedValue([cat('1'), cat('2'), cat('3'), cat('4'), cat('5'), cat('1a', '1')]);
-  q.getPublicCourses.mockResolvedValue([course('a', '1a'), course('b', '3'), course('c', '4'), course('d', '5')]);
+test('바로가기: 강좌가 없어도 최상위 분야 앞 5개', async () => {
+  q.getActiveCategoryTree.mockResolvedValue([cat('1'), cat('1a', '1'), ...[...'23456'].map((n) => cat(n))]);
   const out = await html(QuickLinks());
-  for (const id of ['1', '3', '4']) expect(out).toContain(`href="/courses?category=${id}"`);
-  for (const id of ['2', '5', '1a']) expect(out).not.toContain(`href="/courses?category=${id}"`);
+  for (const id of '12345') expect(out).toContain(`href="/courses?category=${id}"`);
+  for (const id of ['6', '1a']) expect(out).not.toContain(`href="/courses?category=${id}"`);
+  expect(out).toContain('grid-cols-5');
 });
 
-test('바로가기: 강좌 조회가 실패하면 분야 앞 3개, 분야가 실패하면 나머지 바로가기만', async () => {
-  q.getActiveCategoryTree.mockResolvedValue(['1', '2', '3', '4'].map((n) => cat(n)));
-  q.getPublicCourses.mockRejectedValue(new Error('api down'));
-  let out = await html(QuickLinks());
-  expect(out).toContain('분야3');
-  expect(out).not.toContain('분야4');
+test('바로가기: 분야마다 그림이 다르고, 모르는 분야는 책 그림', async () => {
+  const icons = async (name: string) => {
+    q.getActiveCategoryTree.mockResolvedValue([{ ...cat('1'), name }]);
+    return (await html(QuickLinks())).match(/ d="([^"]+)"/g)![1];
+  };
+  const names = ['자격증', 'IT·디지털', '인재육성', '취미·교양', '종교'];
+  const seen = [];
+  for (const name of names) seen.push(await icons(name));
+  expect(new Set(seen).size).toBe(names.length);
+  expect(await icons('새 분야')).toBe(seen[3]);
+});
+
+test('바로가기: 분야 조회가 실패하면 나머지 바로가기만', async () => {
   q.getActiveCategoryTree.mockRejectedValue(new Error('api down'));
-  out = await html(QuickLinks());
+  const out = await html(QuickLinks());
   expect(out).not.toContain('category=');
   expect(out).toContain('href="/guide#faq"');
+  expect(out).toContain('grid-cols-4');
 });
 
 test('푸터: 환불정책 조회 실패해도 법정 표시사항은 나오고 환불정책 링크만 빠진다', async () => {
@@ -111,5 +119,6 @@ test('Next 내부 신호(redirect)는 삼키지 않는다', async () => {
   await expect(Footer()).rejects.toThrow();
   q.getPublicCourses.mockImplementation(async () => redirect('/x'));
   await expect(CourseSection()).rejects.toThrow();
+  q.getActiveCategoryTree.mockImplementation(async () => redirect('/x'));
   await expect(QuickLinks()).rejects.toThrow();
 });

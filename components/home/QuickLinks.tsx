@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { FOCUS } from '@/components/ui/Button';
-import { findTopCategory } from '@/lib/categories';
-import { getActiveCategoryTree, getPublicCourses } from '@/lib/supabase/queries';
+import { getActiveCategoryTree } from '@/lib/supabase/queries';
 
 // 아이콘 선(Figma R4 홈 「바로가기」, 32px 기준). 뜻은 아래 글자가 전하므로 장식이다.
 const ICON = {
@@ -10,6 +9,8 @@ const ICON = {
   badge: 'M11.33 18.67 9.33 28 16 24.67 22.67 28l-2-9.33M16 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z',
   laptop: 'M2.67 26h26.66M5.33 6.67h21.34v14.66H5.33z',
   book: 'M16 26.67c4-2.67 8-2.67 12-1.34V6.67C24 5.33 20 5.33 16 8c-4-2.67-8-2.67-12-1.33v18.66c4-1.33 8-1.33 12 1.34ZM16 8v18.67',
+  people: 'M12 14.67a4.67 4.67 0 1 0 0-9.34 4.67 4.67 0 0 0 0 9.34ZM2.67 26.67c0-5.34 4-8 9.33-8s9.33 2.66 9.33 8M21.33 5.6a4.67 4.67 0 0 1 0 8.8M24.67 19.2c2.93 1.2 4.66 3.6 4.66 7.47',
+  candle: 'M16 2.67c2 2.4 3 3.9 3 5.4a3 3 0 0 1-6 0c0-1.5 1-3 3-5.4ZM16 11.07V14M12 14h8v12.67h-8zM6.67 26.67h18.66',
   check: 'm12 14.67 2 2 3.33-3.34M12 22h8M8 5.33h16V28H8zM12.67 3.33h6.66v4h-6.66z',
   form: 'M12 14.67h8M12 20h8M6.67 4H20l5.33 5.33V28H6.67z',
   certificate: 'M9.33 12h9.34M9.33 17.33h5.34M22.67 17.33v9.34l-2-1.34-2 1.34v-9.34M4 6.67h24v16H4z',
@@ -17,23 +18,24 @@ const ICON = {
 };
 
 // 분야는 관리자가 등록하므로 이름으로 고르고, 맞는 것이 없으면 책 모양을 쓴다.
-const categoryIcon = (name: string) =>
-  name.includes('자격') ? ICON.badge : /IT|디지털/.test(name) ? ICON.laptop : ICON.book;
+const CATEGORY_ICONS: [RegExp, string][] = [
+  [/자격/, ICON.badge],
+  [/IT|디지털/, ICON.laptop],
+  [/인재/, ICON.people],
+  [/종교/, ICON.candle],
+];
+const categoryIcon = (name: string) => CATEGORY_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? ICON.book;
 
-// 공개 강좌가 있는 분야 앞 3개. 조회가 실패하면 있는 만큼만 보여 준다(home.md 11.7).
+// 최상위 분야 앞 5개(머리글 메뉴와 같은 수). 강좌가 아직 없는 분야도 보여 준다. 조회가 실패하면 분야만 빠진다(home.md 11.7).
+const CATEGORY_LIMIT = 5;
 async function getTopCategories() {
-  const [categories, courses] = await Promise.allSettled([getActiveCategoryTree(), getPublicCourses()]);
-  for (const result of [categories, courses]) {
-    if (result.status === 'fulfilled') continue;
-    unstable_rethrow(result.reason);
-    console.error('[home] quick links lookup failed', result.reason);
+  try {
+    return (await getActiveCategoryTree()).filter((c) => c.depth === 1).slice(0, CATEGORY_LIMIT);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error('[home] quick links lookup failed', err);
+    return [];
   }
-  if (categories.status === 'rejected') return [];
-  const all = categories.value;
-  const top = all.filter((c) => c.depth === 1);
-  if (courses.status === 'rejected') return top.slice(0, 3);
-  const used = new Set(courses.value.map((c) => findTopCategory(all, c.categoryId)?.id));
-  return top.filter((c) => used.has(c.id)).slice(0, 3);
 }
 
 export default async function QuickLinks() {
@@ -52,7 +54,7 @@ export default async function QuickLinks() {
 
   return (
     <nav aria-label="바로가기" className="mx-auto max-w-[1248px] px-3.5 pb-2.5 pt-[26px] lg:px-6 lg:pb-7 lg:pt-10">
-      <ul className="grid grid-cols-4 gap-y-[18px] lg:flex lg:justify-between">
+      <ul className={`grid gap-y-[18px] lg:flex lg:justify-between ${links.length > 8 ? 'grid-cols-5' : 'grid-cols-4'}`}>
         {links.map((link) => (
           <li key={link.href} className="lg:w-[126px]">
             <Link
