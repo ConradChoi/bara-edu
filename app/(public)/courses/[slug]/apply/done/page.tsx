@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import BankAccountList from '@/components/enrollment/BankAccountList';
 import { ButtonLink } from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { getMyCourses } from '@/lib/db/courses';
 import { createClient } from '@/lib/db/server';
 import { formatKstDateTime } from '@/lib/kst';
 import { getCourseBySlug, getMyEnrollmentForCourse } from '@/lib/supabase/queries';
@@ -15,17 +16,19 @@ const NEXT_STEPS = ['수강료를 입금해요.', '운영자가 입금을 확인
 // 신청 직후 화면. 입금 대기 중인 본인에게만 보인다 — 승인·만료·반려 뒤에 다시 열면 강좌 상세가 지금 상태를 보여 준다.
 export default async function ApplyDonePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const course = await getCourseBySlug(slug);
-  if (!course) notFound();
-
+  const publicCourse = await getCourseBySlug(slug);
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect(`/sign-in?redirect=/courses/${slug}/apply/done`);
 
+  // 신청한 뒤 강좌 공개가 끝나도 입금 안내는 보여야 한다
+  const course = publicCourse ?? (await getMyCourses()).find((c) => c.slug === slug);
+  if (!course) notFound();
+
   const enrollment = await getMyEnrollmentForCourse(user.id, course.id);
-  if (enrollment?.status !== 'pending') redirect(`/courses/${slug}`);
+  if (enrollment?.status !== 'pending') redirect(publicCourse ? `/courses/${slug}` : '/my?tab=applications');
 
   return (
     <div className="bg-surface-subtle px-5 pb-12 pt-8 lg:pb-[104px] lg:pt-16">

@@ -13,7 +13,7 @@ import type { MyEnrollment } from '@/lib/supabase/queries';
 
 const enrollment = (o: Partial<MyEnrollment>): MyEnrollment =>
   ({
-    id: 'e1', courseId: 'c1', courseSlug: 'l1', courseTitle: '시험 강좌', fee: 660000, status: 'approved',
+    id: 'e1', courseId: 'c1', courseSlug: 'l1', coursePublic: true, courseTitle: '시험 강좌', fee: 660000, status: 'approved',
     paymentDueAt: '2026-12-30T18:00:00Z', createdAt: '2026-12-27T20:00:00Z', rejectionReason: null, ...o,
   }) as MyEnrollment;
 const courses = (enrollments: MyEnrollment[], overviews: Record<string, LearningOverview> = {}) =>
@@ -71,7 +71,17 @@ test('신청 상태 4가지: 이름, 반려 사유, 한국 시간 기한', () =>
 });
 
 test('강좌 주소를 읽지 못한 신청에는 깨진 링크를 만들지 않는다', () => {
-  const lost = enrollment({ status: 'pending', courseSlug: '', courseTitle: '(알 수 없음)' });
+  const lost = enrollment({ status: 'pending', courseSlug: '', coursePublic: false, courseTitle: '(알 수 없음)' });
   expect(renderToStaticMarkup(createElement(ApplicationList, { enrollments: [lost] }))).not.toContain('/courses/');
   expect(courses([lost])).not.toContain('/courses/');
+});
+
+test('공개가 끝난 강좌: 입금 안내는 열리고, 열리지 않는 강좌 상세로는 연결하지 않는다', () => {
+  const html = (status: 'pending' | 'rejected' | 'expired') =>
+    renderToStaticMarkup(createElement(ApplicationList, { enrollments: [enrollment({ status, coursePublic: false })] }));
+  expect(html('pending')).toContain('href="/courses/l1/apply/done"');
+  for (const s of ['pending', 'rejected', 'expired'] as const) {
+    expect(html(s)).toContain('시험 강좌');
+    expect(html(s)).not.toContain('href="/courses/l1"');
+  }
 });

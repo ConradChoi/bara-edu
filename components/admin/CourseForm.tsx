@@ -54,7 +54,7 @@ export default function CourseForm({
           <input
             name="slug"
             required
-            pattern="[a-z0-9-]+"
+            pattern="[a-z0-9\-]+"
             title="영문 소문자, 숫자, 하이픈만 사용할 수 있어요"
             defaultValue={defaultValues?.slug}
             className="h-10 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]"

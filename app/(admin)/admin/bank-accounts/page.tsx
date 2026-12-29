@@ -72,7 +72,7 @@ export default async function AdminBankAccountsPage({
                   <input
                     name="accountNumber"
                     defaultValue={account.accountNumber}
-                    pattern="[0-9-]{4,}"
+                    pattern="[0-9\-]{4,}"
                     title="숫자와 하이픈(-)만, 4자 이상"
                     className="h-9 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]"
                   />
@@ -113,7 +113,7 @@ export default async function AdminBankAccountsPage({
             <input
               name="accountNumber"
               placeholder="계좌번호"
-              pattern="[0-9-]{4,}"
+              pattern="[0-9\-]{4,}"
               title="숫자와 하이픈(-)만, 4자 이상"
               className="h-9 rounded-md border border-n-3 bg-n-0 px-2.5 text-[13px]"
             />

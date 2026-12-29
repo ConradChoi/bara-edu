@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { unstable_rethrow } from 'next/navigation';
+import { getMyCourses, getSeatsTakenApi } from '@/lib/db/courses';
 import { createClient } from '@/lib/db/server';
 import type { BankAccount, Category, Course, CourseQualification, CourseMaterial, CourseMaterialKind, EnrollmentStatus, LessonMode } from '@/lib/types';
 
@@ -283,18 +284,12 @@ export async function getBankAccounts(): Promise<BankAccount[]> {
 // 정원 마감 판정 기준: 승인된(approved) 신청 건수 (flows.md Q3 — 정원 마감은 승인 시점 기준)
 export async function getApprovedSeatsTaken(courseIds: string[]): Promise<Record<string, number>> {
   if (courseIds.length === 0) return {};
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('enrollments')
-    .select('course_id')
-    .eq('status', 'approved')
-    .in('course_id', courseIds);
-
-  if (error) throw new Error(error.message);
-  return (data as { course_id: string }[]).reduce<Record<string, number>>((acc, row) => {
-    acc[row.course_id] = (acc[row.course_id] ?? 0) + 1;
-    return acc;
-  }, {});
+  // 신청 표는 본인 것만 읽을 수 있어 인원수는 API가 세어 준다.
+  // 세지 못해도 강좌·신청 화면은 열려야 한다. 정원은 신청할 때 API가 다시 본다.
+  return getSeatsTakenApi(courseIds).catch((e: unknown) => {
+    console.error('[seats] count failed', e instanceof Error ? e.message : 'unknown');
+    return {};
+  });
 }
 
 // 'expired'는 아직 어떤 코드도 자동 기록하지 않는다(design.md 3.2 구현 메모) —
@@ -310,6 +305,8 @@ export type MyEnrollment = {
   courseId: string;
   courseTitle: string;
   courseSlug: string;
+  // 공개가 끝난 강좌는 상세 화면이 열리지 않는다
+  coursePublic: boolean;
   fee: number;
   status: EnrollmentStatus;
   paymentDueAt: string;
@@ -339,17 +336,24 @@ export async function getMyEnrollments(userId: string): Promise<MyEnrollment[]> 
     .order('created_at', { ascending: false });
 
   if (error) throw new Error(error.message);
-  return (data as unknown as EnrollmentWithCourseRow[]).map((row) => ({
-    id: row.id,
-    courseId: row.course_id,
-    courseTitle: row.courses?.title ?? '(알 수 없음)',
-    courseSlug: row.courses?.slug ?? '',
-    fee: row.courses?.fee ?? 0,
-    status: deriveStatus(row.status, row.payment_due_at),
-    paymentDueAt: row.payment_due_at,
-    createdAt: row.created_at,
-    rejectionReason: row.rejection_reason,
-  }));
+  const rows = data as unknown as EnrollmentWithCourseRow[];
+  // 공개가 끝난 강좌는 courses가 null이다(RLS). 그때만 본인 강좌 정보를 따로 받는다. 관리자는 모든 강좌가 보여 해당 없다.
+  const hidden = rows.some((row) => !row.courses) ? await getMyCourses().catch(() => []) : [];
+  return rows.map((row) => {
+    const course = row.courses ?? hidden.find((c) => c.id === row.course_id);
+    return {
+      id: row.id,
+      courseId: row.course_id,
+      courseTitle: course?.title ?? '(알 수 없음)',
+      courseSlug: course?.slug ?? '',
+      coursePublic: row.courses !== null,
+      fee: course?.fee ?? 0,
+      status: deriveStatus(row.status, row.payment_due_at),
+      paymentDueAt: row.payment_due_at,
+      createdAt: row.created_at,
+      rejectionReason: row.rejection_reason,
+    };
+  });
 }
 
 export type MyEnrollmentForCourse = {

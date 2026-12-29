@@ -39,7 +39,7 @@ export default function ApplicationList({ enrollments }: { enrollments: MyEnroll
                 <div className="flex min-w-0 flex-col items-start gap-1.5">
                   <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                   <p className="break-keep text-title-4 text-ink">
-                    {e.courseSlug ? (
+                    {e.coursePublic ? (
                       <Link href={`/courses/${e.courseSlug}`} className={`inline-flex min-h-11 items-center rounded-tag hover:text-brand-700 hover:underline ${FOCUS}`}>
                         {e.courseTitle}
                       </Link>
@@ -58,8 +58,8 @@ export default function ApplicationList({ enrollments }: { enrollments: MyEnroll
                     <p className="break-keep text-body text-negative-strong">사유: {e.rejectionReason}</p>
                   )}
                 </div>
-                {/* 모집이 닫힌 강좌는 주소를 읽지 못한다. 강의실은 강좌 번호로 열려 괜찮다. */}
-                {(e.courseSlug || e.status === 'approved') && (
+                {/* 공개가 끝난 강좌는 상세 화면이 열리지 않는다. 입금 안내와 강의실은 열린다. */}
+                {(e.coursePublic || e.status === 'approved' || (e.status === 'pending' && e.courseSlug)) && (
                   <div className="shrink-0">
                     <ButtonLink href={action.href} variant="secondary" size="md" aria-label={`${e.courseTitle} ${action.label}`}>
                       {action.label}

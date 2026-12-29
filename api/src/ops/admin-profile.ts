@@ -67,7 +67,7 @@ function checkMeta(p: { reason?: string; memo?: string | null; identityChecked?:
 
 const params = z
   .object({
-    memberId: z.string().uuid(),
+    memberId: z.guid(),
     name: z.string().max(1000).optional(),
     phone: z.string().max(1000).nullable().optional(),
     expected: z.object({ name: z.string().max(1000).optional(), phone: z.string().max(1000).nullable().optional() }).strict(),
@@ -168,7 +168,7 @@ export const adminUpdateMemberProfile = defineOp({
   },
 });
 
-const listParams = z.object({ memberId: z.string().uuid(), limit: z.number().int().min(1).max(50).optional() }).strict();
+const listParams = z.object({ memberId: z.guid(), limit: z.number().int().min(1).max(50).optional() }).strict();
 
 function parseDetail(detail: string | null): { fields: string[]; reason: string | null; memo: string | null } {
   const kv = new Map<string, string>();

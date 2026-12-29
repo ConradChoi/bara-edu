@@ -200,6 +200,10 @@ npm run admin-mfa -- admin-sessions-revoke --operator "이름"                  
 - `anon`: 세션이 있으면 그 사용자 권한(RLS 적용), 없으면 비로그인 권한으로 실행
 - `user`: 세션 필수, 그 사용자 권한(RLS 적용)으로 실행
 - `service`: 세션 필수, RLS를 우회하는 service 권한으로 실행. 핸들러가 `ctx.userId`로 권한을 직접 확인해야 한다(기존 service_role 사용처 전용)
+- `public`: 세션 없이도 service 권한으로 실행. 개인정보를 돌려주지 않는 값에만 쓴다
+
+`courses.seatsTaken`(public): `{ courseIds: uuid[] }`(500개까지) -> `[{ courseId, taken }]`. 승인 인원수만 준다(0명인 강좌는 빠진다).
+`courses.mine`(service): `{}` -> `[{ id, slug, title, fee }]`. 본인이 신청했거나 수료한 강좌. 공개가 끝난 강좌도 들어 있다.
 
 ### 추가 방법
 

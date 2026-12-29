@@ -3,13 +3,11 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { applyToCourse } from '@/app/actions/enrollment';
+import ApplyForm, { ApplyAddressField, ApplyPhotoField } from '@/components/enrollment/ApplyForm';
 import ApplySubmit from '@/components/enrollment/ApplySubmit';
-import PhotoField from '@/components/enrollment/PhotoField';
 import { FOCUS } from '@/components/ui/Button';
 import ChoiceField from '@/components/ui/ChoiceField';
 import ConsentNotice from '@/components/ui/ConsentNotice';
-import TextField from '@/components/ui/TextField';
-import { PHOTO_MESSAGES } from '@/lib/photo-rules';
 import { hasRefundPolicy } from '@/lib/refund-policy';
 import { getRecruitState } from '@/lib/recruit';
 import {
@@ -22,31 +20,11 @@ import {
 } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/db/server';
 import { applyConsent, applyNoticeVersion } from '@/data/consent-copy';
-import { siteConfig } from '@/data/site-config';
 
 export const metadata: Metadata = { title: '수강 신청 | 바라 평생교육원' };
 
-const ERROR_MESSAGE: Record<string, string> = {
-  'agree-required': '약관 두 가지에 모두 동의해야 신청할 수 있어요',
-  'notice-changed': '동의 안내가 바뀌었어요. 아래 내용을 다시 확인하고 신청해 주세요.',
-  conflict: '처리 중 문제가 발생했어요. 신청 현황을 확인한 뒤 다시 시도해 주세요.',
-  'address-required': '주소를 입력해 주세요',
-  'photo-required': '자격증용 사진을 골라 주세요',
-  'photo-invalid': PHOTO_MESSAGES['photo-invalid'],
-  'photo-failed': `사진을 저장하는 곳에 문제가 생겨 올리지 못했어요. 잠시 후 다시 시도해 주세요. 계속되면 전화로 문의해 주세요. ${siteConfig.phone}`,
-  'photo-too-large': PHOTO_MESSAGES['photo-too-large'],
-};
-
-export default async function ApplyConfirmPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string | string[] }>;
-}) {
+export default async function ApplyConfirmPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { error: rawError } = await searchParams;
-  const error = typeof rawError === 'string' ? rawError : undefined;
   const course = await getCourseBySlug(slug);
   if (!course) notFound();
 
@@ -77,20 +55,10 @@ export default async function ApplyConfirmPage({
     lessonCounts[course.id] ? `${lessonCounts[course.id]}강` : null,
     course.totalHours != null ? `${course.totalHours}시간` : null,
   ].filter(Boolean);
-  const message = error && Object.hasOwn(ERROR_MESSAGE, error) ? ERROR_MESSAGE[error] : null;
 
   return (
-    <form
-      action={applyToCourse.bind(null, course.id, slug)}
-      className="bg-surface-subtle"
-    >
-      <div className="mx-auto flex max-w-[1248px] flex-col gap-5 px-5 pb-8 pt-6 lg:gap-7 lg:px-6 lg:pb-24 lg:pt-10">
-        <h1 className="text-title-m1 text-ink lg:text-title-1">수강 신청</h1>
-        {message && (
-          <p role="alert" className="rounded-control bg-negative-soft px-4 py-3 text-body text-ink break-keep">
-            {message}
-          </p>
-        )}
+    <ApplyForm action={applyToCourse.bind(null, course.id, slug)}>
+      <div className="mx-auto max-w-[1248px] px-5 pb-8 pt-5 lg:px-6 lg:pb-24 lg:pt-7">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-10">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <Card title="신청할 강좌">
@@ -111,17 +79,8 @@ export default async function ApplyConfirmPage({
             {course.requiresCertificateInfo && (
               <Card title="자격증 발급 정보">
                 <p className="break-keep text-body text-ink-body">이 강좌의 수료증·자격증 발급에 필요해요. 한 번 적으면 다음 신청에도 쓸 수 있어요.</p>
-                <TextField
-                  id="address"
-                  name="address"
-                  label="주소"
-                  placeholder="예: 경기도 광명시 오리로 362"
-                  autoComplete="street-address"
-                  required
-                  defaultValue={contactInfo.address ?? ''}
-                  error={error === 'address-required' ? ERROR_MESSAGE[error] : undefined}
-                />
-                <PhotoField hasPhoto={contactInfo.hasPhoto} serverError={error?.startsWith('photo-') && message ? message : undefined} />
+                <ApplyAddressField initial={contactInfo.address ?? ''} />
+                <ApplyPhotoField hasPhoto={contactInfo.hasPhoto} />
               </Card>
             )}
 
@@ -174,7 +133,7 @@ export default async function ApplyConfirmPage({
       <div data-bottom-bar className="sticky bottom-0 z-10 border-t border-line bg-white px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         <ApplySubmit />
       </div>
-    </form>
+    </ApplyForm>
   );
 }
 

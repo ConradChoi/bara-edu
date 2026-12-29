@@ -10,7 +10,7 @@ export function registerOpRoutes(app: FastifyInstance, registry: Registry): void
     const op = registry.get(req.params.name);
     if (!op) return sendError(reply, 'not_found', '존재하지 않는 오퍼레이션입니다.');
     const userId = req.auth.userId;
-    if (op.access !== 'anon' && !userId) return sendError(reply, 'unauthenticated', '로그인이 필요합니다.');
+    if (op.access !== 'anon' && op.access !== 'public' && !userId) return sendError(reply, 'unauthenticated', '로그인이 필요합니다.');
     const body = req.body as { params?: unknown } | null | undefined;
     if (body === null || typeof body !== 'object') return sendError(reply, 'validation', '요청 형식이 올바르지 않습니다.');
     const parsed = op.params.safeParse(body.params ?? {});
@@ -24,7 +24,7 @@ export function registerOpRoutes(app: FastifyInstance, registry: Registry): void
       op.run({ tx, userId, ip, siteOrigin: app.deps.config.siteOrigins[0], queueMail: (m) => void mails.push(m), warn: (event) => req.log.warn({ userId, op: op.name }, event) }, parsed.data);
     let data: unknown;
     try {
-      if (op.access === 'service') data = await withService(pool, exec);
+      if (op.access === 'service' || op.access === 'public') data = await withService(pool, exec);
       else if (userId) data = await withUser(pool, userId, exec);
       else data = await withAnon(pool, exec);
     } catch (err) {

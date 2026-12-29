@@ -34,6 +34,8 @@ const applyEnrollment = vi.fn(async (_id: string, _notice: string) => applyResul
 vi.mock('@/lib/db/enrollment', () => ({ applyEnrollment: (id: string, notice: string) => applyEnrollment(id, notice) }));
 vi.mock('@/lib/db/storage', () => ({ uploadMemberPhoto: (f: File) => uploadMemberPhoto(f) }));
 vi.mock('@/lib/supabase/queries', () => ({ getApprovedSeatsTaken: async () => seatsTaken }));
+const refresh = vi.fn();
+vi.mock('next/cache', () => ({ refresh: () => refresh() }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT:${to}`);
@@ -55,7 +57,7 @@ const form = (fields: Record<string, string | File> = { agreeTerms: 'on', agreeP
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   return fd;
 };
-const run = (fd = form()) => applyToCourse(CID, SLUG, fd).then(() => 'no redirect', (e: Error) => e.message);
+const run = (fd = form()) => applyToCourse(CID, SLUG, null, fd).then((r) => `ERROR:${r?.error}`, (e: Error) => e.message);
 const writes = (table: string) => ops.filter((o) => o.table === table && o.action !== 'select');
 const photo = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'me.jpg', { type: 'image/jpeg' });
 
@@ -99,9 +101,22 @@ test('프로필이 active가 아니거나(탈퇴) 없으면 /sign-in, 아무것�
 const applyCalls = () => applyEnrollment.mock.calls.length;
 const wrote = () => ops.filter((o) => o.action !== 'select');
 
+test('오류는 화면 이동 없이 돌려주고, 바뀐 안내가 보이도록 새로 받는다', async () => {
+  refresh.mockClear();
+  expect(await run(form({}))).toBe('ERROR:agree-required');
+  expect(refresh).toHaveBeenCalledTimes(1);
+  // 장애 때는 새로 받지 않는다. 주소·사진을 저장한 뒤의 실패는 저장된 사진이 보이도록 새로 받는다.
+  refresh.mockClear();
+  applyResult = 'failed';
+  expect(await run()).toBe('ERROR:conflict');
+  expect(refresh).not.toHaveBeenCalled();
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소' }))).toBe('ERROR:conflict');
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
 test('동의 두 가지 중 하나라도 없으면 agree-required', async () => {
   for (const fields of [{}, { agreeTerms: 'on' }, { agreePrivacy: 'on' }, { agree: 'on' }] as Record<string, string>[]) {
-    expect(await run(form(fields))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=agree-required`);
+    expect(await run(form(fields))).toBe('ERROR:agree-required');
   }
   expect(applyCalls()).toBe(0);
 });
@@ -109,9 +124,9 @@ test('동의 두 가지 중 하나라도 없으면 agree-required', async () => 
 test('화면에서 본 동의 안내와 지금 강좌의 안내가 다르면 아무것도 저장하지 않고 다시 확인하게 한다', async () => {
   const fd = form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소', photo: photo() });
   course = { ...course, requires_certificate_info: false }; // 화면을 연 뒤 관리자가 설정을 바꿈
-  expect(await run(fd)).toBe(`REDIRECT:/courses/${SLUG}/apply?error=notice-changed`);
+  expect(await run(fd)).toBe('ERROR:notice-changed');
   fd.delete('noticeVersion');
-  expect(await run(fd)).toBe(`REDIRECT:/courses/${SLUG}/apply?error=notice-changed`);
+  expect(await run(fd)).toBe('ERROR:notice-changed');
   expect(applyCalls()).toBe(0);
   expect(wrote()).toHaveLength(0);
   expect(uploadMemberPhoto).not.toHaveBeenCalled();
@@ -180,7 +195,7 @@ test('API의 최종 판단: closed·full·already_active·course_not_found는 �
   }
   for (const r of ['conflict', 'failed']) {
     applyResult = r;
-    expect(await run(), r).toBe(`REDIRECT:/courses/${SLUG}/apply?error=conflict`);
+    expect(await run(), r).toBe('ERROR:conflict');
   }
 });
 
@@ -194,9 +209,9 @@ test('자격증 정보가 필요 없는 강좌는 주소·사진을 묻지 않�
 
 test('자격증 정보 필요: 주소가 어디에도 없으면 address-required, 사진이 없으면 photo-required', async () => {
   profile = { status: 'active', address: null, photo_path: 'u1/photo' };
-  expect(await run()).toBe(`REDIRECT:/courses/${SLUG}/apply?error=address-required`);
+  expect(await run()).toBe('ERROR:address-required');
   profile = { status: 'active', address: '서울', photo_path: null };
-  expect(await run()).toBe(`REDIRECT:/courses/${SLUG}/apply?error=photo-required`);
+  expect(await run()).toBe('ERROR:photo-required');
   expect(applyCalls()).toBe(0);
 });
 
@@ -224,18 +239,18 @@ test('빈 파일(size 0)은 업로드하지 않는다', async () => {
 test('사진 오류 매핑: too-large, invalid, failed(→photo-failed)', async () => {
   const withPhoto = () => form({ agreeTerms: 'on', agreePrivacy: 'on', photo: photo() });
   upload = { error: 'too-large' };
-  expect(await run(withPhoto())).toBe(`REDIRECT:/courses/${SLUG}/apply?error=photo-too-large`);
+  expect(await run(withPhoto())).toBe('ERROR:photo-too-large');
   upload = { error: 'invalid' };
-  expect(await run(withPhoto())).toBe(`REDIRECT:/courses/${SLUG}/apply?error=photo-invalid`);
+  expect(await run(withPhoto())).toBe('ERROR:photo-invalid');
   upload = { error: 'failed' };
-  expect(await run(withPhoto())).toBe(`REDIRECT:/courses/${SLUG}/apply?error=photo-failed`);
+  expect(await run(withPhoto())).toBe('ERROR:photo-failed');
   expect(applyCalls()).toBe(0);
   expect(writes('profiles')).toHaveLength(0);
 });
 
 test('프로필 갱신 실패 → conflict, 신청은 하지 않는다', async () => {
   handlers['update:profiles'] = () => fail;
-  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}/apply?error=conflict`);
+  expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소' }))).toBe('ERROR:conflict');
   expect(applyCalls()).toBe(0);
 });
 
@@ -245,5 +260,14 @@ test('모집 준비 중·모집 마감·종료일이 지난 강좌는 저장 없
     expect(await run(form({ agreeTerms: 'on', agreePrivacy: 'on', address: '새 주소' }))).toBe(`REDIRECT:/courses/${SLUG}`);
   }
   expect(writes('profiles')).toHaveLength(0);
+  expect(applyCalls()).toBe(0);
+});
+
+test('회원·강좌 조회가 실패하면 로그인이나 강좌 화면으로 보내지 않고 신청 화면에 머문다', async () => {
+  handlers['select:profiles'] = () => fail;
+  expect(await run()).toBe('ERROR:conflict');
+  handlers['select:profiles'] = () => ok(profile);
+  handlers['select:courses'] = () => fail;
+  expect(await run()).toBe('ERROR:conflict');
   expect(applyCalls()).toBe(0);
 });

@@ -88,7 +88,6 @@ export default function MyCourses({
                     <p className="break-keep text-body text-ink-body">
                       {e.fee.toLocaleString('ko-KR')}원 · {formatKstDateTime(e.paymentDueAt)}까지 입금해 주세요.
                     </p>
-                    {/* 모집이 닫힌 강좌는 주소를 읽지 못한다. */}
                     {e.courseSlug && (
                       <ButtonLink href={`/courses/${e.courseSlug}/apply/done`} variant="secondary" size="md">
                         입금 안내 보기

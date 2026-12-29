@@ -10,7 +10,7 @@ export type ApproveResult = 'ok' | 'full' | 'already_processed' | 'not_found' | 
 export const enrollmentsApprove = defineOp({
   name: 'enrollments.approve',
   access: 'service',
-  params: z.object({ enrollmentId: z.string().uuid() }).strict(),
+  params: z.object({ enrollmentId: z.guid() }).strict(),
   async run({ tx, userId, ip }, { enrollmentId }): Promise<{ result: ApproveResult }> {
     if (!userId) throw new Error('session required');
     const who = await tx.query<{ role: string }>('select role from profiles where id = $1', [userId]);

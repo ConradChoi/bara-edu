@@ -31,7 +31,7 @@ export function contactMatches(input: string, phone: string | null, email: strin
 export const diagnosisClaim = defineOp({
   name: 'diagnosis.claim',
   access: 'service',
-  params: z.object({ token: z.string().uuid(), contact: z.string().trim().min(1).max(200) }).strict(),
+  params: z.object({ token: z.guid(), contact: z.string().trim().min(1).max(200) }).strict(),
   async run({ tx, userId }, { token, contact }): Promise<{ result: ClaimResult }> {
     if (!userId) throw new Error('session required');
     // 행을 잠가 두 회원이 동시에 연결해도 한 명만 성공한다

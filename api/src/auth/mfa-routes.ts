@@ -36,7 +36,7 @@ const IP_LIMIT = 50;
 const IP_WINDOW = 15 * 60;
 
 const challengeToken = z.string().min(1).max(200);
-const idParam = z.object({ id: z.string().uuid() });
+const idParam = z.object({ id: z.guid() });
 
 const NO_STORE_PATHS = [/^\/v1\/auth\/mfa\//, /^\/v1\/auth\/login$/, /^\/v1\/admin\/users\/[^/]+\/mfa/, /^\/v1\/admin\/mfa\//];
 
@@ -188,7 +188,7 @@ export function registerMfaRoutes(app: FastifyInstance, deliver: (msg: MailMessa
   // 4.4.4
   app.post('/v1/auth/mfa/enroll/confirm', async (req, reply) => {
     const b = bodyOf(req);
-    const id = z.string().uuid().safeParse(b.enrollmentId);
+    const id = z.guid().safeParse(b.enrollmentId);
     if (!id.success) return bad(reply, 'enrollmentId');
     const code = typeof b.code === 'string' && b.code.length <= 20 ? normalizeTotpInput(b.code) : null;
     if (code === null) return bad(reply, 'code');

@@ -45,7 +45,7 @@ const withdrawBody = z
   .object({ reason: z.enum(WITHDRAWAL_REASON_KEYS), detail: z.string().max(1000).nullish() })
   .strict();
 const sendResetBody = z.object({ origin: z.string() });
-const idParam = z.object({ id: z.string().uuid() });
+const idParam = z.object({ id: z.guid() });
 
 const INVALID = '요청 형식이 올바르지 않습니다.';
 

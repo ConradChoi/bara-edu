@@ -11,7 +11,7 @@ export type ApplyResult = 'ok' | 'already_active' | 'closed' | 'full' | 'course_
 export const enrollmentsApply = defineOp({
   name: 'enrollments.apply',
   access: 'service',
-  params: z.object({ courseId: z.string().uuid(), noticeVersion: noticeVersion.optional() }).strict(),
+  params: z.object({ courseId: z.guid(), noticeVersion: noticeVersion.optional() }).strict(),
   async run({ tx, userId }, { courseId, noticeVersion: notice }): Promise<{ result: ApplyResult }> {
     if (!userId) throw new Error('session required');
 

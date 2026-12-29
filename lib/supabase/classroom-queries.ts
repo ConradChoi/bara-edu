@@ -4,6 +4,7 @@
 
 import { COURSE_COLUMNS, getMyEnrollmentForCourse, mapCourseRow, type CourseRow } from '@/lib/supabase/queries';
 import { summarizeLearning, type LearningOverview } from '@/lib/learning';
+import { getMyCourses } from '@/lib/db/courses';
 import { createClient } from '@/lib/db/server';
 import type {
   AssignmentSubmissionStatus,
@@ -462,12 +463,13 @@ export async function getMyCertificatesWithCourse(userId: string): Promise<MyCer
     .order('issued_at', { ascending: false });
   if (error) throw new Error(error.message);
 
-  return (
-    data as unknown as { id: string; course_id: string; issued_at: string; file_url: string | null; courses: { title: string } | null }[]
-  ).map((row) => ({
+  const rows = data as unknown as { id: string; course_id: string; issued_at: string; file_url: string | null; courses: { title: string } | null }[];
+  // 공개가 끝난 강좌는 courses가 null이다(RLS)
+  const hidden = rows.some((row) => !row.courses) ? await getMyCourses().catch(() => []) : [];
+  return rows.map((row) => ({
     id: row.id,
     courseId: row.course_id,
-    courseTitle: row.courses?.title ?? '(알 수 없음)',
+    courseTitle: (row.courses ?? hidden.find((c) => c.id === row.course_id))?.title ?? '(알 수 없음)',
     issuedAt: row.issued_at,
     fileUrl: row.file_url,
   }));

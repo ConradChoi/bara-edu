@@ -33,7 +33,7 @@ export default async function NewLegalDocumentPage({ searchParams }: { searchPar
           </label>
           <label className="flex flex-col gap-1 text-[12.5px] text-n-7">
             slug (/legal/[slug])
-            <input name="slug" required pattern="[a-z0-9-]+" className="h-10 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]" />
+            <input name="slug" required pattern="[a-z0-9\-]+" className="h-10 rounded-md border border-n-3 bg-n-1 px-2.5 text-[13px]" />
           </label>
         </div>
         <label className="flex flex-col gap-1 text-[12.5px] text-n-7">

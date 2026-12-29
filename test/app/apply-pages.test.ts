@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -14,6 +14,8 @@ const q = vi.hoisted(() => ({
 }));
 const h = vi.hoisted(() => ({ user: null as { id: string } | null, refund: true }));
 vi.mock('@/lib/supabase/queries', () => q);
+const getMyCourses = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/db/courses', () => ({ getMyCourses }));
 vi.mock('@/lib/refund-policy', () => ({ hasRefundPolicy: async () => h.refund }));
 vi.mock('@/app/actions/enrollment', () => ({ applyToCourse: vi.fn() }));
 vi.mock('@/components/enrollment/BankAccountList', () => ({ default: () => 'BANK' }));
@@ -24,6 +26,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import ApplyPage from '@/app/(public)/courses/[slug]/apply/page';
+import { ApplyAddressField, ApplyPhotoField, ApplyStateContext } from '@/components/enrollment/ApplyForm';
 import DonePage from '@/app/(public)/courses/[slug]/apply/done/page';
 
 const course = {
@@ -31,13 +34,13 @@ const course = {
   recruitStatus: 'open', endDate: null, requiresCertificateInfo: true,
 };
 const params = Promise.resolve({ slug: 's1' });
-const apply = async (error?: string | string[]) =>
-  renderToStaticMarkup((await ApplyPage({ params, searchParams: Promise.resolve({ error }) })) as ReactElement);
+const apply = async () => renderToStaticMarkup((await ApplyPage({ params })) as ReactElement);
 const done = async () => renderToStaticMarkup((await DonePage({ params })) as ReactElement);
 
 beforeEach(() => {
   h.user = { id: 'u1' };
   h.refund = true;
+  getMyCourses.mockResolvedValue([]);
   q.getActiveCategoryTree.mockResolvedValue([{ id: 'a', name: '자격증', parentId: null }, { id: 'a1', name: '하위 분야', parentId: 'a' }]);
   q.getApprovedSeatsTaken.mockResolvedValue({});
   q.getCourseBySlug.mockResolvedValue(course);
@@ -76,11 +79,14 @@ test('등록한 사진이 있으면 다시 고르지 않아도 된다', async ()
   expect(html).not.toMatch(/<input[^>]*type="file"[^>]*required/);
 });
 
-test('오류는 위쪽 알림과 해당 칸에 보이고, 모르는 값은 무시한다', async () => {
-  expect((await apply('address-required')).split('주소를 입력해 주세요')).toHaveLength(3);
-  expect((await apply('photo-too-large')).split('5MB까지만')).toHaveLength(3);
-  expect(await apply(['photo-failed', 'zzz'])).not.toContain('role="alert"');
-  for (const e of ['zzz', 'constructor', '__proto__']) expect(await apply(e)).not.toContain('role="alert"');
+test('오류는 해당 칸에 보인다', () => {
+  const html = (error: 'address-required' | 'photo-too-large' | 'conflict') =>
+    renderToStaticMarkup(
+      createElement(ApplyStateContext, { value: { error } }, createElement(ApplyAddressField, { initial: '' }), createElement(ApplyPhotoField, { hasPhoto: false })),
+    );
+  expect(html('address-required')).toContain('주소를 입력해 주세요');
+  expect(html('photo-too-large')).toContain('5MB까지만');
+  expect(html('conflict')).not.toContain('aria-invalid');
 });
 
 test('신청 화면: 비로그인은 로그인으로, 신청 중·모집 아님은 강좌 상세로', async () => {
@@ -108,4 +114,15 @@ test('신청 완료: 입금 대기 중인 본인에게만 보인다', async () =
   }
   h.user = null;
   await expect(done()).rejects.toThrow('REDIRECT:/sign-in?redirect=/courses/s1/apply/done');
+});
+
+test('신청 완료: 공개가 끝난 강좌도 신청한 본인에게는 입금 안내가 보이고, 대기 중이 아니면 신청 내역으로 간다', async () => {
+  q.getCourseBySlug.mockResolvedValue(null);
+  await expect(done()).rejects.toThrow('NOT_FOUND');
+  getMyCourses.mockResolvedValue([{ id: 'c1', slug: 's1', title: '닫힌 강좌', fee: 480000 }]);
+  q.getMyEnrollmentForCourse.mockResolvedValue({ status: 'pending', paymentDueAt: '2026-12-30T18:00:00Z' });
+  const html = await done();
+  for (const t of ['닫힌 강좌', '480,000원', 'BANK']) expect(html).toContain(t);
+  q.getMyEnrollmentForCourse.mockResolvedValue({ status: 'expired' });
+  await expect(done()).rejects.toThrow('REDIRECT:/my?tab=applications');
 });

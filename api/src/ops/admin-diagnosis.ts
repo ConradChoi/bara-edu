@@ -31,7 +31,7 @@ export async function writeLog(tx: Tx, adminId: string, targetUserId: string | n
 
 const leadParams = z
   .object({
-    leadId: z.string().uuid(),
+    leadId: z.guid(),
     change: z.enum(['contacted', 'closed', 'note']),
     // contacted/closed에서 "이 상태일 때만 바꾼다"(두 관리자가 동시에 처리해도 한쪽만 성공). contacted는 항상 new에서만.
     fromStatus: z.enum(['new', 'contacted']).optional(),
@@ -88,7 +88,7 @@ type ResultRow = {
 export const adminGetDiagnosisResultDetail = defineOp({
   name: 'admin.getDiagnosisResultDetail',
   access: 'service',
-  params: z.object({ id: z.string().uuid() }).strict(),
+  params: z.object({ id: z.guid() }).strict(),
   async run({ tx, userId, ip, warn }, { id }) {
     if (!userId || !(await isAdmin(tx, userId))) {
       warn('admin.getDiagnosisResultDetail forbidden');
@@ -191,7 +191,7 @@ export const adminListDiagnosisResults = defineOp({
       tier: z.enum(['all', ...TIERS]).optional(),
       memberOnly: z.enum(['all', 'member', 'non_member']).optional(),
       // 앱이 reveal 토큰(HMAC)을 검증한 뒤에만 넘긴다. 이 행만 원문으로 내려 주고 같은 트랜잭션에서 접속 기록을 남긴다.
-      revealId: z.string().uuid().optional(),
+      revealId: z.guid().optional(),
     })
     .strict(),
   async run({ tx, userId, ip, warn }, p) {
@@ -296,7 +296,7 @@ export const adminListDiagnosisLeads = defineOp({
   params: z
     .object({
       status: z.enum(['all', 'new', 'contacted', 'closed']).optional(),
-      revealId: z.string().uuid().optional(),
+      revealId: z.guid().optional(),
     })
     .strict(),
   async run({ tx, userId, ip, warn }, p) {
