@@ -62,7 +62,10 @@ test('이용 안내와 고객센터 링크가 이용 안내 화면으로 간다'
 
 test('PC의 「내 강의실」은 주 메뉴 줄의 맨 끝에 있다', async () => {
   for (const kind of ['public', 'user'] as const) {
-    const nav = (await html(kind)).split('aria-label="주 메뉴"')[1];
+    const out = await html(kind);
+    // 로고 줄의 아이콘은 모바일에서만 보인다(PC에 두 번 나오지 않게)
+    expect(out).toMatch(/<div class="[^"]*lg:hidden[^"]*"><a [^>]*aria-label="내 강의실"/);
+    const nav = out.split('aria-label="주 메뉴"')[1];
     expect(nav).toMatch(/href="\/my"[^>]*>(?:(?!<a ).)*내 강의실<\/a><\/nav>/);
   }
 });

@@ -161,28 +161,31 @@ export default async function AppHeader({ kind }: { kind: 'public' | 'user' }) {
         </div>
       </div>
 
-      <nav aria-label="주 메뉴" className="mx-auto hidden max-w-[1248px] flex-wrap items-center gap-x-8 px-6 lg:flex xl:gap-x-10">
-        <div className="relative">
-          <MenuButton
-            label="전체 분야"
-            buttonClassName={`inline-flex h-[60px] cursor-pointer items-center gap-2.5 whitespace-nowrap bg-brand-700 pl-5 pr-6 text-button text-white ${FOCUS}`}
-            panelClassName="absolute left-0 top-full z-10 w-[260px] rounded-b-card border border-line bg-white p-2 shadow-md"
-          >
-            <ul>{categoryLinks}</ul>
-          </MenuButton>
-        </div>
-        {categories.slice(0, NAV_CATEGORY_LIMIT).map((c, i) => (
-          <Link key={c.id} href={`/courses?category=${c.id}`} className={i < 3 ? NAV_LINK : `${NAV_LINK} max-xl:hidden`}>
-            {c.name}
+      <nav aria-label="주 메뉴" className="mx-auto hidden max-w-[1248px] items-start gap-x-8 px-6 lg:flex">
+        {/* 분야 이름이 길어 줄이 바뀌어도 「내 강의실」은 첫 줄 오른쪽에 남는다 */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 xl:gap-x-10">
+          <div className="relative">
+            <MenuButton
+              label="전체 분야"
+              buttonClassName={`inline-flex h-[60px] cursor-pointer items-center gap-2.5 whitespace-nowrap bg-brand-700 pl-5 pr-6 text-button text-white ${FOCUS}`}
+              panelClassName="absolute left-0 top-full z-10 w-[260px] rounded-b-card border border-line bg-white p-2 shadow-md"
+            >
+              <ul>{categoryLinks}</ul>
+            </MenuButton>
+          </div>
+          {categories.slice(0, NAV_CATEGORY_LIMIT).map((c, i) => (
+            <Link key={c.id} href={`/courses?category=${c.id}`} className={i < 3 ? NAV_LINK : `${NAV_LINK} max-xl:hidden`}>
+              {c.name}
+            </Link>
+          ))}
+          <Link href="/selfcheck" className={NAV_LINK}>
+            무료 자가진단
           </Link>
-        ))}
-        <Link href="/selfcheck" className={NAV_LINK}>
-          무료 자가진단
-        </Link>
-        <Link href="/guide" className={NAV_LINK}>
-          이용 안내
-        </Link>
-        <Link href="/my" className={`ml-auto gap-2 ${NAV_LINK}`}>
+          <Link href="/guide" className={NAV_LINK}>
+            이용 안내
+          </Link>
+        </div>
+        <Link href="/my" className={`h-[60px] shrink-0 gap-2 ${NAV_LINK}`}>
           <UserIcon className="h-6 w-6" />
           내 강의실
         </Link>
