@@ -4,6 +4,7 @@ import { memoHasPii } from '../ops/admin-profile.js';
 import type { Storage } from '../storage/storage.js';
 import { LogFailed, lockUserMfaIn } from './mfa.js';
 import { lockUserSignupIn } from './tokens.js';
+import { deleteDiagnosisIn } from './withdraw.js';
 
 // 관리자의 회원 숨기기·삭제. 계약: docs/02-design/features/bara-edu-lms.admin-member-hide-delete.md
 
@@ -67,12 +68,7 @@ export async function deleteMember(
       if (h.rows[0].has) return 'has_history';
 
       // 자가진단은 FK가 set null이라 직접 지운다(주인 없는 민감정보로 남지 않게). 나머지는 auth.users의 cascade로 지워진다.
-      // 로그아웃한 채 낸 문의는 회원 번호 없이 결과에만 이어져 있으므로 결과를 지우기 전에 함께 지운다.
-      await tx.query(
-        'delete from diagnosis_leads where user_id = $1 or (user_id is null and result_id in (select id from diagnosis_results where user_id = $1))',
-        [memberId],
-      );
-      await tx.query('delete from diagnosis_results where user_id = $1', [memberId]);
+      await deleteDiagnosisIn(tx, memberId);
       await tx.query('delete from auth.users where id = $1', [memberId]);
 
       const detail = [`reason=${reason}`, ...(IDENTITY_REASONS.includes(reason) ? ['verified=email'] : []), ...(memo ? [`memo=${encodeURIComponent(memo)}`] : [])].join(';');

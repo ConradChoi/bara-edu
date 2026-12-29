@@ -256,3 +256,20 @@ test('탈퇴하면 그 계정의 가입 시도(이름·연락처·비밀번호 �
   expect((await withdraw(a.token)).statusCode).toBe(200);
   expect(await q('select 1 from auth.signup_attempts where user_id = $1', [a.id])).toHaveLength(0);
 });
+
+test('로그아웃한 채 낸 문의도 탈퇴할 때 지우고, 다른 회원과 결과 없는 문의는 남긴다', async () => {
+  const [a, b] = [await newUser('guestlead-a'), await newUser('guestlead-b')];
+  const rid = async (uid: string) =>
+    (
+      await q(
+        `insert into diagnosis_results (user_id, learning_experience, age_confirmed, version, score_theory, score_reading, score_analysis, score_counseling, score_case_record, score_teaching, total_score, recommended_tier, consent_privacy, sensitive_consent_version, sensitive_consented_at)
+         select $1, (enum_range(null::diagnosis_experience))[1], true, 'v1', 1,2,3,4,5,6, 10, (enum_range(null::diagnosis_tier))[1], true, 'sc-v1', now() returning id`,
+        [uid],
+      )
+    )[0].id as string;
+  for (const [name, result] of [['guest-a', await rid(a.id)], ['guest-b', await rid(b.id)], ['guest-none', null]]) {
+    await q("insert into diagnosis_leads (result_id, name, contact, consent_contact) values ($1, $2, 'g', true)", [result, name]);
+  }
+  expect((await withdraw(a.token)).statusCode).toBe(200);
+  expect((await q("select name from diagnosis_leads where name like 'guest-%' order by name")).map((r) => r.name)).toEqual(['guest-b', 'guest-none']);
+});

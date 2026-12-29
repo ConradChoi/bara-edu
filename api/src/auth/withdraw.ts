@@ -1,13 +1,23 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
-import { withService } from '../db/context.js';
+import { withService, type Tx } from '../db/context.js';
 import { hashPassword } from './passwords.js';
 import { invalidateEmailTokensIn, lockUserSignupIn } from './tokens.js';
 import { revokeAllSessionsIn } from './sessions.js';
 import { clearUserMfaIn, lockUserMfaIn } from './mfa.js';
 
 // 학습 이력 파기 대상(회원 본인 행만). 거래(enrollments)·수료(certificates)는 법정 보존이라 지우지 않는다.
-const DELETE_TABLES = ['progress', 'quiz_submissions', 'assignment_submissions', 'course_exam_submissions', 'course_exam_attempt_resets', 'diagnosis_leads'];
+const DELETE_TABLES = ['progress', 'quiz_submissions', 'assignment_submissions', 'course_exam_submissions', 'course_exam_attempt_resets'];
+
+// 회원의 자가진단 결과(응답은 FK cascade)와 강사과정 문의를 지운다. 탈퇴와 관리자 삭제가 함께 쓴다.
+// 로그아웃한 채 낸 문의는 회원 번호 없이 결과에만 이어져 있으므로 결과보다 먼저 지운다.
+export async function deleteDiagnosisIn(tx: Tx, userId: string): Promise<void> {
+  await tx.query(
+    'delete from diagnosis_leads where user_id = $1 or (user_id is null and result_id in (select id from diagnosis_results where user_id = $1))',
+    [userId],
+  );
+  await tx.query('delete from diagnosis_results where user_id = $1', [userId]);
+}
 
 export type WithdrawInput = { reason: string; detail: string | null };
 export type WithdrawResult = 'ok' | 'active_enrollment' | 'not_found';
@@ -54,8 +64,8 @@ export async function withdrawAccount(pool: pg.Pool, userId: string, input: With
 
     for (const t of DELETE_TABLES) await tx.query(`delete from "${t}" where user_id = $1`, [userId]);
     // 자가진단 결과는 행째 지운다(응답·점수·동의 기록 포함, 응답은 FK cascade). 이름·연락처만 비우면 user_id로 계속 이어지는
-    // 가명 민감정보가 남는다(대표 결정 2026-11-26, 민감정보 동의 기획 Q2). 위에서 이 회원의 문의는 이미 지웠다.
-    await tx.query('delete from diagnosis_results where user_id = $1', [userId]);
+    // 가명 민감정보가 남는다(대표 결정 2026-11-26, 민감정보 동의 기획 Q2).
+    await deleteDiagnosisIn(tx, userId);
 
     await tx.query(
       "update auth.users set email = $2, encrypted_password = $3, raw_user_meta_data = '{}'::jsonb, updated_at = now() where id = $1",
