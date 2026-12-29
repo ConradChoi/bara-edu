@@ -4,6 +4,10 @@
 export const MSG_RATE_LIMITED = '요청이 많아요. 잠시 후 다시 시도해 주세요';
 // 로그인: 어느 쪽이 틀렸는지 나누어 알리지 않는다. 화면은 이 문구일 때만 비밀번호 칸을 오류로 표시한다.
 export const MSG_BAD_CREDENTIALS = '이메일이나 비밀번호가 맞지 않아요. 다시 입력해 주세요.';
+// 가입: 자동 가입 막기(lib/signup-guard.ts)에 걸렸을 때. 사람이면 고쳐서 다시 낼 수 있게 알린다.
+export const MSG_PHONE_FORMAT = '연락처를 다시 확인해 주세요. 예: 010-1234-5678. 해외 번호는 +와 국가 번호부터 적어 주세요. 적지 않아도 가입할 수 있어요';
+export const MSG_NAME_RANDOM = '이름을 다시 확인해 주세요. 영문 이름은 띄어 써 주세요. 예: Gildong Hong';
+export const MSG_AUTOFILL_BLOCKED = '자동으로 입력된 것 같아 가입하지 못했어요. 화면을 새로 고친 뒤 직접 입력해 주세요. 계속 안 되면 전화로 문의해 주세요';
 export const MSG_UNAVAILABLE = '지금 연결이 원활하지 않아요. 잠시 후 다시 눌러 주세요';
 
 // API(zod)의 입력 한도. 앱이 먼저 같은 한도로 검사해 어느 칸이 문제인지 알려 준다.

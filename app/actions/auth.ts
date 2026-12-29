@@ -12,7 +12,19 @@ import { RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
 import { MSG_NOTICE_CHANGED, SIGNUP_NOTICE_VERSION } from '@/data/consent-copy';
 import { siteConfig } from '@/data/site-config';
 import { getSiteOrigin } from '@/lib/site-origin';
-import { FIELD_MESSAGES, LIMITS, MSG_BAD_CREDENTIALS, MSG_PASSWORD_MISMATCH, MSG_RATE_LIMITED, MSG_UNAVAILABLE, isApiEmail } from '@/lib/form-messages';
+import {
+  FIELD_MESSAGES,
+  LIMITS,
+  MSG_AUTOFILL_BLOCKED,
+  MSG_BAD_CREDENTIALS,
+  MSG_NAME_RANDOM,
+  MSG_PASSWORD_MISMATCH,
+  MSG_PHONE_FORMAT,
+  MSG_RATE_LIMITED,
+  MSG_UNAVAILABLE,
+  isApiEmail,
+} from '@/lib/form-messages';
+import { TRAP_FIELD, isContactPhone, looksRandomName } from '@/lib/signup-guard';
 
 // source: 'login'은 인증 전 계정으로 로그인한 경우다 — 메일을 새로 보내지 않았으므로 "메일을 보냈어요" 문구를 쓰면 안 된다.
 export type AuthFormState = { error: string } | { pendingConfirmation: true; email: string; source?: 'login' } | undefined;
@@ -67,6 +79,12 @@ function safeRedirect(path: string | null, fallback: string = FALLBACK_REDIRECT)
   return path;
 }
 
+// 막은 이유만 남긴다(이름·이메일·연락처·IP는 남기지 않는다). 얼마나 막는지 운영 로그에서 센다.
+function signupBlocked(reason: 'trap' | 'name' | 'phone', error: string): { error: string } {
+  console.warn('[signup-blocked]', reason);
+  return { error };
+}
+
 export async function signup(
   _prevState: AuthFormState,
   formData: FormData
@@ -77,9 +95,12 @@ export async function signup(
   const passwordConfirm = (formData.get('passwordConfirm') as string | null) ?? '';
   const phone = (formData.get('phone') as string | null)?.trim() || null;
 
+  if (formData.get(TRAP_FIELD)) return signupBlocked('trap', `${MSG_AUTOFILL_BLOCKED}. ${siteConfig.phone}`);
+
   // API가 400으로 거절하는 한도(이름 100자, 이메일 규칙, 비밀번호 200자, 연락처 30자)는 먼저 검사해 칸별로 안내한다.
   if (name.length < 2) return { error: '이름을 2자 이상 입력해 주세요' };
   if (name.length > LIMITS.name) return { error: `이름은 ${LIMITS.name}자 이하로 입력해 주세요` };
+  if (looksRandomName(name)) return signupBlocked('name', MSG_NAME_RANDOM);
   if (!EMAIL_RE.test(email) || !isApiEmail(email)) return { error: '올바른 이메일 형식이 아니에요' };
   if (password.length < 8) return { error: '비밀번호는 8자 이상이어야 해요' };
   if (password.length > LIMITS.password) return { error: `비밀번호는 ${LIMITS.password}자 이하로 입력해 주세요` };
@@ -87,6 +108,7 @@ export async function signup(
   if (!passwordConfirm) return { error: '비밀번호를 한 번 더 입력해 주세요' };
   if (password !== passwordConfirm) return { error: MSG_PASSWORD_MISMATCH };
   if (phone && phone.length > LIMITS.phone) return { error: `연락처는 ${LIMITS.phone}자 이하로 입력해 주세요` };
+  if (phone && !isContactPhone(phone)) return signupBlocked('phone', MSG_PHONE_FORMAT);
   if (formData.get('ageConfirmed') !== 'on') return { error: '만 14세 이상만 가입할 수 있어요. 만 14세 이상이면 확인 칸에 표시해 주세요' };
   if (formData.get('agreeTerms') !== 'on' || formData.get('agreePrivacy') !== 'on') {
     return { error: '이용약관과 개인정보 수집·이용에 모두 동의해야 가입할 수 있어요' };

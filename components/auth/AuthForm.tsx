@@ -22,6 +22,7 @@ import ChoiceField from '@/components/ui/ChoiceField';
 import ConsentNotice from '@/components/ui/ConsentNotice';
 import TextField from '@/components/ui/TextField';
 import { LIMITS, MSG_BAD_CREDENTIALS } from '@/lib/form-messages';
+import { TRAP_FIELD } from '@/lib/signup-guard';
 
 const initialState: AuthFormState = undefined;
 
@@ -167,6 +168,24 @@ export default function AuthForm({ mode, redirectTo }: AuthFormProps) {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
+          {/* 자동 가입 막기용 함정 칸. 화면·화면 읽기 프로그램·Tab 이동에서 모두 빠진다. display:none은 건너뛰는 봇이 있어 화면 밖에 둔다. */}
+          <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+            <label>
+              비워 두세요
+              {/* data-*: 비밀번호 관리자가 이 칸을 채우지 않게 */}
+              <input
+                type="text"
+                name={TRAP_FIELD}
+                tabIndex={-1}
+                autoComplete="off"
+                defaultValue=""
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
+              />
+            </label>
+          </div>
           <div className="flex flex-col">
             <input type="hidden" name="noticeVersion" value={SIGNUP_NOTICE_VERSION} />
             <ChoiceField type="checkbox" name="ageConfirmed" required defaultChecked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)}>

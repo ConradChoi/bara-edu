@@ -300,6 +300,20 @@ test('signup: IP당 1시간 10회, 11번째는 429 (x-bara-client-ip 기준)', a
   expect((await signup({}, { 'x-bara-client-ip': '203.0.113.8' })).statusCode).toBe(200);
 });
 
+test('signup: 천천히 반복해도 IP당 하루 30회까지만, 막히면 메일도 나가지 않는다. 하루가 지나면 풀린다', async () => {
+  const ip = '203.0.113.9';
+  const h = { 'x-bara-client-ip': ip };
+  await ctx.adminPool.query("insert into auth.rate_events (bucket, key, created_at) select 'signup-24h', $1, now() - interval '3 hours' from generate_series(1, 29)", [ip]);
+  expect((await signup({}, h)).statusCode).toBe(200);
+  await new Promise((r) => setImmediate(r));
+  const sent = mailer.sent.length;
+  expect((await signup({}, h)).statusCode).toBe(429);
+  await new Promise((r) => setImmediate(r));
+  expect(mailer.sent).toHaveLength(sent);
+  await ctx.adminPool.query("update auth.rate_events set created_at = now() - interval '24 hours 1 minute' where bucket = 'signup-24h' and key = $1", [ip]);
+  expect((await signup({}, h)).statusCode).toBe(200);
+});
+
 test('signup: client-ip 헤더가 없으면 IP 제한을 걸지 않는다', async () => {
   for (let i = 0; i < 12; i++) expect((await signup()).statusCode).toBe(200);
 });

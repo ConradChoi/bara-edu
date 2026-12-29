@@ -61,6 +61,19 @@ test('signup: 만 14세 확인이 없거나 화면의 안내 버전이 지금과
   expect(sentBody().consent).toEqual({ ageConfirmed: true, noticeVersion: 'signup-v1' });
 });
 
+test('signup: 자동 가입으로 보이면 API를 부르지 않고(인증 메일이 나가지 않게) 이유를 알려 준다. 로그에는 종류만 남긴다', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect(await signup({ homepage: 'https://spam.test' })).toEqual({ error: expect.stringContaining('자동으로 입력된 것 같아') });
+  expect(await signup({ name: 'qWeRtYuIoPaSdFgH' })).toEqual({ error: expect.stringContaining('이름을 다시 확인') });
+  expect(await signup({ phone: '5551234567' })).toEqual({ error: expect.stringContaining('적지 않아도 가입할 수 있어요') });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(warn.mock.calls).toEqual([['[signup-blocked]', 'trap'], ['[signup-blocked]', 'name'], ['[signup-blocked]', 'phone']]);
+  warn.mockRestore();
+  fetchMock.mockResolvedValue(json(200, { status: 'pending_confirmation' }));
+  expect(await signup({ homepage: '', phone: '010-1234-5678' })).toEqual({ pendingConfirmation: true, email: 'a@b.kr' });
+  expect(sentBody()).not.toHaveProperty('homepage');
+});
+
 test('signup: 비밀번호 확인이 비었거나 다르면 서버에서도 막는다(API 호출 없음, 공백까지 그대로 비교)', async () => {
   expect(await signup({ passwordConfirm: 'password2' })).toEqual({ error: '비밀번호가 서로 달라요. 두 칸에 같은 비밀번호를 다시 입력해 주세요.' });
   expect(await signup({ passwordConfirm: 'password1 ' })).toEqual({ error: expect.stringContaining('서로 달라요') });
@@ -102,7 +115,7 @@ test('signup: API 한도(이름 100자·연락처 30자·비밀번호 200자·�
   expect(fetchMock).not.toHaveBeenCalled();
   // 경계값은 통과해 API로 간다
   fetchMock.mockResolvedValueOnce(json(200, { status: 'pending_confirmation' }));
-  expect(await signup({ phone: '1'.repeat(30), password: 'a'.repeat(200), name: '가'.repeat(100) })).toEqual({ pendingConfirmation: true, email: 'a@b.kr' });
+  expect(await signup({ phone: `010-1234-5678${' '.repeat(16)}`, password: 'a'.repeat(200), name: '가'.repeat(100) })).toEqual({ pendingConfirmation: true, email: 'a@b.kr' });
 });
 
 test('resendConfirmation: 429는 요청이 많다는 문구, 그 밖의 실패는 전화 안내', async () => {

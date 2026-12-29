@@ -85,6 +85,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     if (!body.success) return sendError(reply, 'validation', INVALID, fieldOf(body.error));
     if (!originAllowed(body.data.origin)) return sendError(reply, 'validation', INVALID, 'origin');
     if (await ipLimited(req, 'signup', 10, 3600)) return tooMany(reply);
+    // 시간당 한도를 피해 천천히 반복하는 자동 가입을 막는다. 여럿이 같은 인터넷을 쓰는 곳(교육장)을 생각해 넉넉히 둔다
+    if (await ipLimited(req, 'signup-24h', 30, 86_400)) return tooMany(reply);
     return { status: await signup(app.deps.pool, deliver, body.data) };
   });
 

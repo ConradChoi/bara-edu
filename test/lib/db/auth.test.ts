@@ -117,7 +117,7 @@ test('login 액션 성공 → 안전한 redirect만 따른다', async () => {
 });
 
 test('signup: 어떤 결과든 같은 pendingConfirmation 응답, origin 전달, 실패 문구', async () => {
-  const fields = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', phone: '010', agreeTerms: 'on', agreePrivacy: 'on', ageConfirmed: 'on', noticeVersion: 'signup-v1' };
+  const fields = { name: '홍길동', email: 'a@b.kr', password: 'password1', passwordConfirm: 'password1', phone: '010-1234-5678', agreeTerms: 'on', agreePrivacy: 'on', ageConfirmed: 'on', noticeVersion: 'signup-v1' };
   fetchMock.mockResolvedValueOnce(json(200, { status: 'pending_confirmation' }));
   expect(await actions.signup(undefined, form(fields))).toEqual({ pendingConfirmation: true, email: 'a@b.kr' });
   expect(lastCall().url).toBe('http://api.local/v1/auth/signup');
@@ -125,7 +125,7 @@ test('signup: 어떤 결과든 같은 pendingConfirmation 응답, origin 전달,
     email: 'a@b.kr',
     password: 'password1',
     name: '홍길동',
-    phone: '010',
+    phone: '010-1234-5678',
     consent: { ageConfirmed: true, noticeVersion: 'signup-v1' },
     origin: 'https://bara-edu.kr',
   });
