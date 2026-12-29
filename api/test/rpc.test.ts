@@ -36,10 +36,10 @@ function rpc(fn: string, args: unknown, user?: string) {
   return app.inject({ method: 'POST', url: `/v1/rpc/${fn}`, headers, payload: args === undefined ? undefined : ({ args } as any) });
 }
 
-test('카탈로그는 허용 함수 17개를 모두 단일 시그니처로 적재', async () => {
+test('카탈로그는 허용 함수 16개를 모두 단일 시그니처로 적재', async () => {
   const cat = await loadRpcCatalog(ctx.pool);
   expect([...cat.keys()].sort()).toEqual([...RPC_ALLOW].sort());
-  expect(RPC_ALLOW).toHaveLength(17);
+  expect(RPC_ALLOW).toHaveLength(16);
   expect(cat.get('submit_diagnosis')!.args.find((a) => a.name === 'p_utm_source')!.hasDefault).toBe(true);
   expect(cat.get('get_my_diagnosis_results')!.setof).toBe(true);
   expect(cat.get('publish_legal_document')!.isVoid).toBe(true);

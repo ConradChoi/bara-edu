@@ -5,6 +5,7 @@ const approveApi = vi.fn(async (_id: string) => approveResult);
 vi.mock('@/lib/db/enrollment', () => ({ approveEnrollmentApi: (id: string) => approveApi(id), applyEnrollment: vi.fn() }));
 const requireAdminClient = vi.fn(async () => ({}));
 vi.mock('@/lib/supabase/require-admin', () => ({ requireAdminClient: () => requireAdminClient() }));
+vi.mock('@/lib/supabase/admin-queries', () => ({ logAdminAccess: vi.fn() }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT:${to}`);

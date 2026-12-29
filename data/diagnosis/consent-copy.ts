@@ -70,9 +70,15 @@ export function isSubmitErrorCode(v: string | undefined): v is SubmitErrorCode {
 
 // 4. /selfcheck/result/[token]
 export const RESULT_COPY = {
-  linkNotice: '이 화면 주소(결과 링크)를 아는 사람은 누구나 추천 과정과 전체 점수를 볼 수 있어요. 결과 링크는 다른 사람에게 보내지 않도록 조심해 주세요. 다른 사람에게 보이지 않게 지키려면 링크를 공유하지 말고, 지우고 싶으면 회원은 마이페이지에서 지우고 회원이 아니면 전화나 이메일로 요청해 주세요.', // SC-RES-LINK-NOTICE
+  linkNotice: '이 화면 주소(결과 링크)를 아는 사람은 누구나 추천 과정과 전체 점수를 볼 수 있어요. 진단할 때 적은 연락처까지 아는 사람은 자기 계정에 연결해서 이름과 영역별 점수도 볼 수 있어요. 결과 링크는 다른 사람에게 보내지 않도록 조심해 주세요. 다른 사람에게 보이지 않게 지키려면 링크를 공유하지 말고, 지우고 싶으면 회원은 마이페이지에서 지우고 회원이 아니면 전화나 이메일로 요청해 주세요.', // SC-RES-LINK-NOTICE
   guestDeleteHelp: '회원이 아니라면 결과를 지우고 싶을 때 전화 {phone} 또는 이메일 {email}로 요청해 주세요. 요청하면 결과가 지워지고 결과 링크로도 열리지 않아요.', // SC-RES-GUEST-DELETE-HELP
   claimWarn: '본인이 직접 응답한 결과만 연결해 주세요. 연결하면 회원 탈퇴 때나 직접 지울 때까지 보관돼요.', // SC-RES-CLAIM-WARN
+  claimContactLabel: '진단할 때 적은 휴대전화 번호 또는 이메일', // SC-RES-CLAIM-CONTACT
+  claimContactHelp: '진단할 때 적은 것 중 하나만 적어 주세요. 본인 결과인지 확인할 때만 쓰고 저장하지 않아요.', // SC-RES-CLAIM-CONTACT-HELP
+  claimEmpty: '휴대전화 번호나 이메일을 적어 주세요.', // SC-RES-CLAIM-EMPTY
+  claimMismatch: '진단할 때 적은 연락처와 달라요. 계속 안 되면 전화 {phone}로 문의해 주세요.', // SC-RES-CLAIM-MISMATCH
+  claimLocked: '확인할 수 있는 횟수를 넘어서 지금은 연결할 수 없어요. 하루 뒤에 다시 시도하거나 전화 {phone}로 문의해 주세요.', // SC-RES-CLAIM-LOCKED
+  claimFailed: '결과를 계정에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', // SC-RES-CLAIM-FAILED
   deleteBtn: '이 진단 기록 지우기', // SC-RES-DEL-BTN
   notFoundTitle: '결과를 찾을 수 없어요', // SC-RES-NOTFOUND-TITLE
   notFoundDesc: '링크가 정확한지 확인해 주세요. 보관 기간이 지났거나 지운 결과는 열리지 않아요.', // SC-RES-NOTFOUND-DESC

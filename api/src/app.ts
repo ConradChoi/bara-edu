@@ -12,6 +12,7 @@ import { adminListMemberProfileEdits, adminUpdateMemberProfile } from './ops/adm
 import { adminGetDiagnosisResultDetail, adminListDiagnosisLeads, adminListDiagnosisResults, adminUpdateDiagnosisLead } from './ops/admin-diagnosis.js';
 import { bankAccountsList } from './ops/bank-accounts.js';
 import { enrollmentsApply } from './ops/enrollments.js';
+import { diagnosisClaim } from './ops/diagnosis-claim.js';
 import { enrollmentsApprove } from './ops/enrollments-approve.js';
 import { profilesGetMine } from './ops/profiles.js';
 import { registerOps, type Op } from './ops/registry.js';
@@ -39,7 +40,7 @@ export function buildApp(deps: AppDeps, extraOps: Op[] = []): FastifyInstance {
   registerGuard(app);
   app.get('/healthz', async () => ({ ok: true }));
   registerAuthRoutes(app);
-  registerOpRoutes(app, registerOps([profilesGetMine, bankAccountsList, enrollmentsApply, enrollmentsApprove, adminUpdateMemberProfile, adminListMemberProfileEdits, adminUpdateDiagnosisLead, adminGetDiagnosisResultDetail, adminListDiagnosisResults, adminListDiagnosisLeads, ...extraOps]));
+  registerOpRoutes(app, registerOps([profilesGetMine, bankAccountsList, enrollmentsApply, enrollmentsApprove, diagnosisClaim, adminUpdateMemberProfile, adminListMemberProfileEdits, adminUpdateDiagnosisLead, adminGetDiagnosisResultDetail, adminListDiagnosisResults, adminListDiagnosisLeads, ...extraOps]));
   registerStorageRoutes(app);
   registerQueryRoutes(app, lazyCatalog(deps.pool));
   registerRpcRoutes(app, lazyRpcCatalog(deps.pool));

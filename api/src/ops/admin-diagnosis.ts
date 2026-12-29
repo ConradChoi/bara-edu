@@ -21,7 +21,7 @@ async function isAdmin(tx: Tx, userId: string | null): Promise<boolean> {
   return r.rows[0]?.role === 'admin';
 }
 
-async function writeLog(tx: Tx, adminId: string, targetUserId: string | null, action: string, detail: string, ip: string | null): Promise<void> {
+export async function writeLog(tx: Tx, adminId: string, targetUserId: string | null, action: string, detail: string, ip: string | null): Promise<void> {
   try {
     await tx.query('insert into admin_access_logs (admin_id, target_user_id, action, detail, ip_address) values ($1, $2, $3, $4, $5)', [adminId, targetUserId, action, detail, ip]);
   } catch {

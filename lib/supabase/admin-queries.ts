@@ -938,6 +938,25 @@ export async function logAdminAccess(
   }
 }
 
+// 회원 정보가 보이는 관리자 목록 화면의 '조회' 기록. 화면 이름·조건·인원수와 보인 회원의 id를 남긴다.
+// 200명이 넘으면 id 없이 조건과 인원수만 남긴다. 검색어는 이름·이메일일 수 있어 남기지 않는다.
+// status에는 화면이 걸러 낸 값만 넘긴다(주소에 적힌 글자를 그대로 남기지 않게).
+// 상세 조회와 같이 기록에 실패해도 화면은 막지 않는다(가용성 우선, 실패는 서버 로그에 남는다).
+const LIST_LOG_ID_CAP = 200;
+export async function logAdminListView(
+  screen: string,
+  userIds: string[],
+  opts: { status?: ProfileStatus | EnrollmentStatus | AssignmentSubmissionStatus | 'all'; searched?: boolean } = {},
+): Promise<void> {
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) return; // 보인 회원이 없으면 처리한 개인정보도 없다
+  const parts = [`${screen} ${ids.length}명`];
+  if (opts.status && opts.status !== 'all') parts.push(`상태=${opts.status}`);
+  if (opts.searched) parts.push('검색');
+  if (ids.length <= LIST_LOG_ID_CAP) parts.push(`대상=${ids.join(',')}`);
+  await logAdminAccess(await createClient(), null, '조회', parts.join(' / '));
+}
+
 export async function getAdminMemberDetail(userId: string): Promise<AdminMemberDetail | null> {
   const supabase = await createClient();
   const { data: profileRow, error: profileError } = await supabase

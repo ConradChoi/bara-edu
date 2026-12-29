@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import AdminTable from '@/components/admin/AdminTable';
 import StatusBadge from '@/components/admin/StatusBadge';
-import { getAdminMembers } from '@/lib/supabase/admin-queries';
+import { getAdminMembers, logAdminListView } from '@/lib/supabase/admin-queries';
 import type { ProfileStatus } from '@/lib/types';
 
 export const metadata: Metadata = { title: '회원 관리 | 관리자' };
@@ -15,11 +15,13 @@ export default async function AdminMembersPage({
   searchParams: Promise<{ q?: string; status?: string }>;
 }) {
   const { q, status } = await searchParams;
+  const filter = status === 'withdrawn' ? 'withdrawn' : status === 'active' ? 'active' : 'all';
   const members = await getAdminMembers({
     q,
-    status: status === 'withdrawn' ? 'withdrawn' : status === 'active' ? 'active' : 'all',
+    status: filter,
     role: 'learner',
   });
+  await logAdminListView('회원 목록', members.map((m) => m.id), { status: filter, searched: Boolean(q?.trim()) });
 
   return (
     <div className="flex flex-col gap-4">

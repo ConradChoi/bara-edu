@@ -11,6 +11,8 @@ import { buttonClass, ButtonLink, FOCUS } from '@/components/ui/Button';
 import { LogoMark } from '@/components/ui/Logo';
 import Notice from '@/components/ui/Notice';
 import ProgressBar from '@/components/ui/ProgressBar';
+import SubmitButton from '@/components/ui/SubmitButton';
+import TextField from '@/components/ui/TextField';
 import { phoneHref, siteConfig } from '@/data/site-config';
 import { DIAGNOSIS_AREAS, DIAGNOSIS_DISCLAIMER, DIAGNOSIS_TIER_LABELS, RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
 import { fill, RESULT_COPY } from '@/data/diagnosis/consent-copy';
@@ -24,10 +26,10 @@ export default async function DiagnosisResultPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ claimDenied?: string; leadSuccess?: string; leadError?: string }>;
+  searchParams: Promise<{ claimError?: string; leadSuccess?: string; leadError?: string }>;
 }) {
   const { token } = await params;
-  const { claimDenied, leadSuccess, leadError } = await searchParams;
+  const { claimError, leadSuccess, leadError } = await searchParams;
 
   // 방금 이 토큰을 제출한 바로 그 브라우저인지는 httpOnly 쿠키로만 판단한다 — 쿼리파라미터는
   // 누구나 재현할 수 있어 신뢰할 수 없다. 이 브라우저의 임시 저장 초안을 지울 때만 쓴다.
@@ -67,9 +69,12 @@ export default async function DiagnosisResultPage({
     );
   }
 
-  // 로그인 + 미귀속 → 늘 본인 확인 버튼을 눌러야 연결된다. 진단한 브라우저여도 자동으로 연결하지 않는다 —
+  // 로그인 + 미귀속 → 늘 진단할 때 적은 연락처를 확인하고 연결한다. 진단한 브라우저여도 자동으로 연결하지 않는다 —
   // 함께 쓰는 기기에서 다음 사람이 로그인·가입하면 앞사람의 결과(민감정보)가 그 계정에 붙기 때문이다.
   const showClaimPrompt = Boolean(user) && !summary.hasOwner;
+
+  const claimNotice =
+    claimError === 'locked' ? fill(RESULT_COPY.claimLocked, { phone: siteConfig.phone }) : claimError === 'failed' ? RESULT_COPY.claimFailed : null;
 
   // 상세는 "본인 소유로 확정된 경우"에만 조회한다 — 그 외(비로그인/미귀속/확인대기)에는 요약만.
   const detail = user && summary.isOwnedByCaller ? await getDiagnosisDetail(token) : null;
@@ -88,10 +93,6 @@ export default async function DiagnosisResultPage({
   return (
     <ResultShell>
       {isRecentSubmitter && <ClearSelfcheckDraft />}
-      {claimDenied === '1' && (
-        <Notice tone="negative">결과를 계정에 연결하지 못했어요. 이미 다른 계정에 연결되어 있을 수 있어요.</Notice>
-      )}
-
       <ResultSummaryCard summary={summary} tierLabel={tierLabel} />
       <ResultLinkNotice guest={!detail} />
 
@@ -99,10 +100,20 @@ export default async function DiagnosisResultPage({
         <section className={`${PANEL} flex flex-col gap-3`}>
           <h2 className="break-keep text-title-4 text-ink">이 진단 결과가 본인 것이 맞나요?</h2>
           <p className="break-keep text-body text-ink-body">내 계정에 연결하면 자세한 결과를 볼 수 있어요. {RESULT_COPY.claimWarn}</p>
-          <form action={claimDiagnosis.bind(null, token)} className="mt-1 flex flex-col sm:flex-row">
-            <button type="submit" className={`cursor-pointer ${buttonClass()}`}>
-              이 결과를 내 계정에 연결하기
-            </button>
+          {claimNotice && <Notice tone="negative">{claimNotice}</Notice>}
+          <form action={claimDiagnosis.bind(null, token)} className="mt-1 flex max-w-[560px] flex-col gap-5">
+            <TextField
+              id="claim-contact"
+              name="contact"
+              label={RESULT_COPY.claimContactLabel}
+              help={RESULT_COPY.claimContactHelp}
+              error={claimError === 'empty' ? RESULT_COPY.claimEmpty : claimError === 'mismatch' ? fill(RESULT_COPY.claimMismatch, { phone: siteConfig.phone }) : undefined}
+              announceError
+              required
+              maxLength={200}
+              autoComplete="off"
+            />
+            <SubmitButton pendingLabel="연결하는 중이에요">이 결과를 내 계정에 연결하기</SubmitButton>
           </form>
         </section>
       )}

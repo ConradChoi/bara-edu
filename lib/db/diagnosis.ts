@@ -66,3 +66,20 @@ export async function deleteMyDiagnosisResultApi(token: string, deleteLeads: boo
     return { ok: false, reason: 'failed' };
   }
 }
+
+export type ClaimDiagnosisOutcome = 'ok' | 'mismatch' | 'locked' | 'taken' | 'not_found' | 'unauthenticated' | 'failed';
+
+// 비회원 결과를 내 계정에 연결한다. 연락처 비교와 횟수 제한은 API(diagnosis.claim)가 한다.
+export async function claimDiagnosisApi(token: string, contact: string): Promise<ClaimDiagnosisOutcome> {
+  try {
+    const r = await apiFetch<{ data: { result: ClaimDiagnosisOutcome } }>('/v1/op/diagnosis.claim', {
+      method: 'POST',
+      session: await readSession(),
+      body: { params: { token, contact } },
+    });
+    if (r.ok) return r.data.data.result;
+    return r.status === 401 && r.error.code === 'unauthenticated' ? 'unauthenticated' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}

@@ -2248,13 +2248,8 @@ end;
 $$;
 
 -- ===================== RPC: 결과 귀속(claim) =====================
--- flows.md 1.6.3 — 미귀속 결과만 최초 1회 귀속. 이미 다른 계정에 연결된 결과는 예외를
--- 던져 프런트가 "이미 다른 계정에 연결됨" 거부 화면을 보여주게 한다. 제3자가 공유받은
--- 토큰을 로그인 상태로 열람했을 때 확인 없이 자동 귀속할지는 app/actions/diagnosis.ts가
--- submitDiagnosis() 성공 시점에 심는 httpOnly 쿠키(RECENT_SUBMIT_COOKIE)로 판단한다
--- (qa-reviewer + privacy-security-officer 공통 지적으로 2026-09-14 재설계 — 이전에는
--- 결과 페이지의 `?claim=auto` 쿼리파라미터를 그대로 신뢰해 제3자가 URL만 조작해도 확인 없이
--- 귀속될 수 있었다). 이 RPC 자체는 여전히 "귀속 시도"만 원자적으로 처리한다.
+-- 2026-12-29부터 쓰지 않는다: 연결은 진단 때 적은 연락처를 확인하는 API 오퍼레이션 diagnosis.claim
+-- (api/src/ops/diagnosis-claim.ts)만 한다. 실행 권한은 아래에서 모두 회수했고, 함수는 이전 API로 되돌릴 때를 위해서만 남겨 둔다.
 create or replace function public.claim_diagnosis(p_token uuid)
 returns table (claimed boolean)
 language plpgsql
@@ -2356,7 +2351,7 @@ $$;
 -- 학습자 RPC 중 로그인 필수 항목은 anon 역할에서 실행 권한 자체를 제거한다(defense-in-depth
 -- — RPC 내부에서 이미 auth.uid() is null을 막고 있지만, purge_unverified_signups() 등과
 -- 동일하게 애초에 호출 표면을 최소화한다. privacy-security-officer 권고, 2026-09-14).
-revoke execute on function public.claim_diagnosis(uuid) from bara_edu_anon;
+revoke execute on function public.claim_diagnosis(uuid) from public, bara_edu_anon, bara_edu_authenticated;
 revoke execute on function public.get_diagnosis_detail(uuid) from bara_edu_anon;
 
 -- ===================== RPC: 미귀속 진단 결과 90일 경과 시 파기 =====================

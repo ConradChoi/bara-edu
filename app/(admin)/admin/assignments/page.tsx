@@ -3,7 +3,7 @@ import { approveAssignment, rejectAssignment } from '@/app/actions/admin-assignm
 import AdminTable from '@/components/admin/AdminTable';
 import StatusBadge from '@/components/admin/StatusBadge';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { getAdminAssignmentSubmissions } from '@/lib/supabase/admin-queries';
+import { getAdminAssignmentSubmissions, logAdminListView } from '@/lib/supabase/admin-queries';
 import type { AssignmentSubmissionStatus } from '@/lib/types';
 
 export const metadata: Metadata = { title: '과제 검토 | 관리자' };
@@ -46,6 +46,7 @@ export default async function AdminAssignmentsPage({
   const { status, success, error } = await searchParams;
   const filter = (FILTERS.some((f) => f.key === status) ? status : 'all') as AssignmentSubmissionStatus | 'all';
   const submissions = await getAdminAssignmentSubmissions({ status: filter });
+  await logAdminListView('과제 목록', submissions.map((s) => s.userId), { status: filter });
 
   return (
     <div className="flex flex-col gap-4">

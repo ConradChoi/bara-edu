@@ -22,7 +22,6 @@ export const RPC_ALLOW = [
   'get_course_exam_readiness',
   'get_course_exam',
   'delete_my_diagnosis_result',
-  'claim_diagnosis',
 ] as const;
 
 // 세션 없이 부르면 DB까지 가지 않고 401 unauthenticated로 답하는 함수(API 계약 C2). 그 밖의 로그인 전용 함수는

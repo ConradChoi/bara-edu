@@ -305,7 +305,9 @@ test('셀프 삭제 + 귀속 연동: 비회원 때 낸 문의는 claim 뒤 has_l
   const otherId = (await rowOf(other.access_token)).id;
   const guestLead = await lead(id, null, 'g1');
   const otherLead = await lead(otherId, null, 'g2');
-  expect((await rpc('claim_diagnosis', { p_token: d.access_token }, 'me')).statusCode).toBe(200);
+  await q('update diagnosis_results set email = $2 where access_token = $1', [d.access_token, 'claim@example.com']);
+  const claim = await app.inject({ method: 'POST', url: '/v1/op/diagnosis.claim', headers: { 'x-bara-service-key': KEY, 'x-bara-session': users.me.token }, payload: { params: { token: d.access_token, contact: 'claim@example.com' } } });
+  expect(claim.json()).toEqual({ data: { result: 'ok' } });
   const mine = await rpc('get_my_diagnosis_results', {}, 'me');
   expect(mine.json().data.find((x: { access_token: string }) => x.access_token === d.access_token).has_lead).toBe(true);
   expect((await del(d.access_token, true, 'me')).json()).toEqual({ data: true });

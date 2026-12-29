@@ -31,7 +31,7 @@ beforeAll(async () => {
   ctx = await setupTestDb();
   app = buildApp({ config, pool: ctx.pool, mailer: new MemoryMailer(), storage: new MemoryStorage() });
   await app.ready();
-  for (const k of ['learner', 'other', 'pending', 'rejected', 'racer1', 'racer2']) await addUser(k);
+  for (const k of ['learner', 'other', 'pending', 'rejected', 'racer1', 'racer2', 'claimer', 'claimer2', 'stranger', 'guesser']) await addUser(k);
   await addUser('gone', 'withdrawn');
 
   courseId = (await q("insert into courses (title, slug, fee, status) values ('퀴즈 강좌','quiz-c',0,'active') returning id"))[0].id;
@@ -215,7 +215,7 @@ test('채점 가능한 문항이 하나도 없는 강의는 quiz not found for l
   expect((await rpc('get_quiz_for_lesson', { p_lesson_id: lesson }, 'learner')).json()).toEqual({ data: [] });
 });
 
-// ---------------------------------------------------------------- 진단: claim_diagnosis / get_diagnosis_summary
+// ---------------------------------------------------------------- 진단: diagnosis.claim / get_diagnosis_summary
 
 const ANSWERS = Object.fromEntries([...'ABCDEF'].flatMap((p) => [1, 2, 3, 4, 5].map((n) => [`${p}${n}`, 3])));
 let diagN = 0; // submit_diagnosis는 같은 연락처의 짧은 시간 내 중복 제출을 막는다
@@ -227,23 +227,95 @@ async function submitDiagnosis(who?: string) {
   expect(r.statusCode, r.body).toBe(200);
   return r.json().data[0] as { access_token: string; recommended_tier: string; total_score: number };
 }
+// 연결은 API 오퍼레이션으로만 한다. 연락처를 안 주면 그 결과에 저장된 이메일(맞는 값)을 쓴다.
+async function claim(token: string, who?: string, contact?: string) {
+  const c = contact ?? ((await q('select email from diagnosis_results where access_token = $1', [token]))[0]?.email as string | undefined) ?? 'none@example.com';
+  const headers: Record<string, string> = { 'x-bara-service-key': KEY };
+  if (who) headers['x-bara-session'] = users[who].token;
+  return app.inject({ method: 'POST', url: '/v1/op/diagnosis.claim', headers, payload: { params: { token, contact: c } } });
+}
+const claimed = async (token: string, who: string, contact?: string) => {
+  const r = await claim(token, who, contact);
+  expect(r.statusCode, r.body).toBe(200);
+  return r.json().data.result as string;
+};
 const ownerOf = async (token: string) => (await q('select user_id, claimed_at from diagnosis_results where access_token = $1', [token]))[0];
 
-test('claim_diagnosis: 미귀속 결과를 최초 1회 귀속, 본인 재호출은 멱등', async () => {
+test('diagnosis.claim: 연락처가 맞으면 연결, 본인 재호출은 멱등', async () => {
   const d = await submitDiagnosis();
   expect((await ownerOf(d.access_token)).user_id).toBeNull();
-  const r = await rpc('claim_diagnosis', { p_token: d.access_token }, 'learner');
-  expect(r.statusCode, r.body).toBe(200);
-  expect(r.json()).toEqual({ data: [true] });
+  expect(await claimed(d.access_token, 'learner')).toBe('ok');
   const after = await ownerOf(d.access_token);
   expect(after.user_id).toBe(users.learner.id);
   expect(after.claimed_at).not.toBeNull();
-  const again = await rpc('claim_diagnosis', { p_token: d.access_token }, 'learner');
-  expect(again.json()).toEqual({ data: [true] });
+  expect(await claimed(d.access_token, 'learner', 'wrong@example.com')).toBe('ok');
   expect((await ownerOf(d.access_token)).claimed_at).toEqual(after.claimed_at);
 });
 
-test('claim_diagnosis: 귀속 때 이 결과에 연결된 비회원 문의도 본인에게 묶인다(다른 결과 문의·이미 본인 것인 문의는 그대로)', async () => {
+test('diagnosis.claim: 휴대전화·이메일은 적는 모양이 달라도 같은 값이면 맞다', async () => {
+  const digits = () => `010 1111 ${String(diagN).padStart(4, '0')}`;
+  const forms = [() => digits(), () => digits().replace(/ /g, ''), () => `+82 ${digits().slice(1)}`, () => `82${digits().slice(1)}`, () => `  D${diagN}@Example.COM `];
+  for (const f of forms) {
+    const d = await submitDiagnosis();
+    expect(await claimed(d.access_token, 'claimer', f()), f()).toBe('ok');
+  }
+});
+
+test('diagnosis.claim: 연락처가 다르면 연결되지 않고 상세도 볼 수 없다', async () => {
+  const d = await submitDiagnosis();
+  for (const bad of ['010-9999-9999', 'x@example.com', '@', String(diagN).padStart(4, '0'), '진단자']) expect(await claimed(d.access_token, 'stranger', bad), bad).toBe('mismatch');
+  expect((await ownerOf(d.access_token)).user_id).toBeNull();
+  expect((await rpc('get_diagnosis_detail', { p_token: d.access_token }, 'stranger')).statusCode).toBe(400);
+});
+
+test('diagnosis.claim: 휴대전화 칸에 이메일이나 82로 시작하는 번호를 적은 결과도 본인이 연결할 수 있다', async () => {
+  for (const [saved, input] of [['Me@Example.com', 'me@example.com'], ['82 10-2222-3333', '010-2222-3333']]) {
+    const d = await submitDiagnosis();
+    await q('update diagnosis_results set phone = $2, email = null where access_token = $1', [d.access_token, saved]);
+    expect(await claimed(d.access_token, 'learner', input), saved).toBe('ok');
+  }
+});
+
+test('diagnosis.claim: 이메일만 적은 결과에 전화번호로는 연결할 수 없다', async () => {
+  const d = await submitDiagnosis();
+  await q('update diagnosis_results set phone = null where access_token = $1', [d.access_token]);
+  expect(await claimed(d.access_token, 'other', `010-1111-${String(diagN).padStart(4, '0')}`)).toBe('mismatch');
+  expect(await claimed(d.access_token, 'other')).toBe('ok');
+});
+
+test('diagnosis.claim: 회원별 5번 틀리면 맞는 값도 잠기고, 다른 회원은 연결할 수 있다. 하루가 지나면 풀린다', async () => {
+  const d = await submitDiagnosis();
+  for (let i = 0; i < 5; i++) expect(await claimed(d.access_token, 'guesser', '010-0000-0000')).toBe('mismatch');
+  expect(await claimed(d.access_token, 'guesser')).toBe('locked');
+  const e = await submitDiagnosis();
+  expect(await claimed(e.access_token, 'guesser')).toBe('locked'); // 다른 결과로 옮겨도 잠긴다
+  expect(await claimed(d.access_token, 'claimer2')).toBe('ok');
+  await q("update auth.rate_events set created_at = now() - interval '25 hours' where key = $1", [users.guesser.id]);
+  expect(await claimed(e.access_token, 'guesser')).toBe('ok');
+});
+
+test('diagnosis.claim: 맞게 적은 시도는 횟수에 넣지 않는다', async () => {
+  for (let i = 0; i < 6; i++) expect(await claimed((await submitDiagnosis()).access_token, 'claimer')).toBe('ok');
+  expect(await q("select 1 from auth.rate_events where key = $1", [users.claimer.id])).toEqual([]);
+});
+
+test('diagnosis.claim: 여러 계정으로 나눠 시도해도 결과 하나에 50번까지만', async () => {
+  const d = await submitDiagnosis();
+  const id = (await q('select id from diagnosis_results where access_token = $1', [d.access_token]))[0].id;
+  await q("insert into auth.rate_events (bucket, key) select 'diagnosis_claim_result', $1 from generate_series(1, 50)", [id]);
+  expect(await claimed(d.access_token, 'claimer2')).toBe('locked');
+  expect((await ownerOf(d.access_token)).user_id).toBeNull();
+});
+
+test('diagnosis.claim: 제한 기록에는 회원 id·결과 id만 남고 연락처는 없다', async () => {
+  const d = await submitDiagnosis();
+  await claimed(d.access_token, 'claimer2', 'secret@example.com');
+  const keys = (await q("select key from auth.rate_events where bucket like 'diagnosis_claim%'")).map((r) => r.key as string);
+  expect(keys.length).toBeGreaterThan(0);
+  for (const k of keys) expect(k).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('diagnosis.claim: 이 결과에 연결된 비회원 문의도 본인에게 묶인다(다른 결과 문의·이미 본인 것인 문의는 그대로)', async () => {
   const d = await submitDiagnosis();
   const o = await submitDiagnosis();
   const rid = async (t: string) => (await q('select id from diagnosis_results where access_token = $1', [t]))[0].id as string;
@@ -254,50 +326,44 @@ test('claim_diagnosis: 귀속 때 이 결과에 연결된 비회원 문의도 �
   const owner = (await q("insert into auth.users (email, email_confirmed_at) values ('lead-owner@example.com', now()) returning id"))[0].id as string;
   const preLinked = await ins(await rid(d.access_token), owner);
   const uid = async (id: string) => (await q('select user_id from diagnosis_leads where id = $1', [id]))[0].user_id;
-  expect((await rpc('claim_diagnosis', { p_token: d.access_token }, 'learner')).statusCode).toBe(200);
+  expect(await claimed(d.access_token, 'other', 'wrong@example.com')).toBe('mismatch');
+  expect(await uid(mine)).toBeNull();
+  expect(await claimed(d.access_token, 'learner')).toBe('ok');
   expect(await uid(mine)).toBe(users.learner.id);
   expect(await uid(others)).toBeNull();
   expect(await uid(preLinked)).toBe(owner);
-  // 거절된 귀속은 문의를 건드리지 않는다
-  expect((await rpc('claim_diagnosis', { p_token: o.access_token }, 'learner')).statusCode).toBe(200);
-  const late = await ins(await rid(d.access_token), null);
-  expect((await rpc('claim_diagnosis', { p_token: d.access_token }, 'other')).statusCode).toBe(400);
-  expect(await uid(late)).toBeNull();
 });
 
-test('claim_diagnosis: 이미 다른 계정에 귀속된 결과는 거절, 소유자는 바뀌지 않는다', async () => {
+test('diagnosis.claim: 이미 다른 계정에 연결됐거나 회원이 제출한 결과는 taken, 소유자는 바뀌지 않는다', async () => {
   const d = await submitDiagnosis();
-  await rpc('claim_diagnosis', { p_token: d.access_token }, 'learner');
-  const r = await rpc('claim_diagnosis', { p_token: d.access_token }, 'other');
-  expect(r.statusCode).toBe(400);
-  expect(r.json().error.message).toBe('already claimed by another account');
-  expect((await ownerOf(d.access_token)).user_id).toBe(users.learner.id);
+  await claimed(d.access_token, 'learner');
+  const m = await submitDiagnosis('learner');
+  for (const t of [d.access_token, m.access_token]) {
+    expect(await claimed(t, 'other')).toBe('taken');
+    expect((await ownerOf(t)).user_id).toBe(users.learner.id);
+  }
 });
 
-test('claim_diagnosis: 가입 회원이 제출한 결과는 처음부터 본인 것 — 다른 회원은 귀속 불가', async () => {
-  const d = await submitDiagnosis('learner');
-  expect((await ownerOf(d.access_token)).user_id).toBe(users.learner.id);
-  const r = await rpc('claim_diagnosis', { p_token: d.access_token }, 'other');
-  expect(r.json().error.message).toBe('already claimed by another account');
-});
-
-test('claim_diagnosis: 동시에 두 계정이 귀속하면 정확히 한 명만 성공', async () => {
+test('diagnosis.claim: 동시에 두 계정이 연결하면 정확히 한 명만 성공', async () => {
   const d = await submitDiagnosis();
-  const [a, b] = await Promise.all([rpc('claim_diagnosis', { p_token: d.access_token }, 'racer1'), rpc('claim_diagnosis', { p_token: d.access_token }, 'racer2')]);
-  expect([a.statusCode, b.statusCode].sort()).toEqual([200, 400]);
-  const winner = a.statusCode === 200 ? 'racer1' : 'racer2';
-  expect((await ownerOf(d.access_token)).user_id).toBe(users[winner].id);
+  const [a, b] = await Promise.all([claimed(d.access_token, 'racer1'), claimed(d.access_token, 'racer2')]);
+  expect([a, b].sort()).toEqual(['ok', 'taken']);
+  expect((await ownerOf(d.access_token)).user_id).toBe(users[a === 'ok' ? 'racer1' : 'racer2'].id);
 });
 
-test('claim_diagnosis: 비회원은 실행 권한이 없다(403 42501), 없는 토큰은 result not found, 형식 오류 400', async () => {
+test('diagnosis.claim: 비회원 401, 없는 토큰 not_found, 형식 오류·빈 연락처 400', async () => {
   const d = await submitDiagnosis();
-  const anon = await rpc('claim_diagnosis', { p_token: d.access_token });
-  expect(anon.statusCode).toBe(403);
-  expect(anon.json().error.sqlstate).toBe('42501');
-  const nf = await rpc('claim_diagnosis', { p_token: '00000000-0000-4000-8000-000000000000' }, 'learner');
-  expect(nf.json().error.message).toBe('result not found');
-  expect((await rpc('claim_diagnosis', { p_token: 'nope' }, 'learner')).statusCode).toBe(400);
+  expect((await claim(d.access_token)).statusCode).toBe(401);
+  expect(await claimed('00000000-0000-4000-8000-000000000000', 'learner')).toBe('not_found');
+  expect((await claim('nope', 'learner', 'a@b.kr')).statusCode).toBe(400);
+  expect((await claim(d.access_token, 'learner', '  ')).statusCode).toBe(400);
   expect((await ownerOf(d.access_token)).user_id).toBeNull();
+});
+
+test('claim_diagnosis RPC로는 더 이상 연결할 수 없다(허용 목록·실행 권한 모두 없음)', async () => {
+  const d = await submitDiagnosis();
+  expect((await rpc('claim_diagnosis', { p_token: d.access_token }, 'learner')).statusCode).toBe(404);
+  expect((await q("select has_function_privilege('bara_edu_authenticated', 'public.claim_diagnosis(uuid)', 'execute') ok"))[0].ok).toBe(false);
 });
 
 test('get_diagnosis_summary: 비회원도 조회, 이름·연락처·영역별 점수는 응답에 없다', async () => {
@@ -314,7 +380,7 @@ test('get_diagnosis_summary: 비회원도 조회, 이름·연락처·영역별 �
 
 test('get_diagnosis_summary: 귀속 후 has_owner=true, is_owned_by_caller는 소유자에게만 true', async () => {
   const d = await submitDiagnosis();
-  await rpc('claim_diagnosis', { p_token: d.access_token }, 'learner');
+  await claimed(d.access_token, 'learner');
   const asOwner = (await rpc('get_diagnosis_summary', { p_token: d.access_token }, 'learner')).json().data[0];
   const asOther = (await rpc('get_diagnosis_summary', { p_token: d.access_token }, 'other')).json().data[0];
   const asAnon = (await rpc('get_diagnosis_summary', { p_token: d.access_token })).json().data[0];

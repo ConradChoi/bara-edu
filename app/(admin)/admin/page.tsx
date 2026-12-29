@@ -14,6 +14,7 @@ import {
   getSignupSummary,
   getSignupTrend,
   getUnconfirmedMemberStats,
+  logAdminListView,
 } from '@/lib/supabase/admin-queries';
 
 export const metadata: Metadata = { title: '대시보드 | 관리자' };
@@ -39,6 +40,7 @@ export default async function AdminDashboardPage() {
     ]);
 
   const recentSignups = recentSignupsResult.status === 'fulfilled' ? recentSignupsResult.value : [];
+  await logAdminListView('대시보드(최근 가입자·수료 임박)', [...recentSignups.map((r) => r.id), ...nearCompletion.map((l) => l.userId)]);
   const recentSignupsFailed = recentSignupsResult.status === 'rejected';
   const unconfirmed = unconfirmedResult.status === 'fulfilled' ? unconfirmedResult.value : { total: 0, staleOver7Days: 0 };
   const unconfirmedFailed = unconfirmedResult.status === 'rejected';

@@ -63,6 +63,27 @@ test('연결 확인 상자(로그인 + 미연결 + 제출 브라우저 아님)�
   expect(html).not.toContain(RESULT_COPY.deleteBtn);
 });
 
+test('연결 확인 상자: 연락처 칸이 있고, 오류마다 알맞은 안내를 보인다', async () => {
+  user = { id: 'u1' };
+  detail = null;
+  summary = baseSummary;
+  const html = await render();
+  expect(html).toContain(RESULT_COPY.claimContactLabel);
+  expect(html).toMatch(/<input[^>]*name="contact"/);
+  expect(html).not.toContain('role="alert"');
+  for (const [code, text] of [
+    ['empty', RESULT_COPY.claimEmpty],
+    ['mismatch', fill(RESULT_COPY.claimMismatch, { phone: siteConfig.phone })],
+    ['locked', fill(RESULT_COPY.claimLocked, { phone: siteConfig.phone })],
+    ['failed', RESULT_COPY.claimFailed],
+  ]) {
+    const h = await render({ claimError: code });
+    expect(h, code).toContain(text);
+    expect(h.match(/role="alert"/g), code).toHaveLength(1);
+  }
+  expect(await render({ claimError: '<b>' })).not.toContain('role="alert"');
+});
+
 test('소유 회원 상세: 맨 아래 [이 진단 기록 지우기], 같은 대화상자, 문의 있으면 함께 지우기(기본 체크)', async () => {
   user = { id: 'u1' };
   summary = { ...baseSummary, hasOwner: true, isOwnedByCaller: true };

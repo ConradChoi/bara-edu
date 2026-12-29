@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { logAdminAccess } from '@/lib/supabase/admin-queries';
 import { requireAdminClient } from '@/lib/supabase/require-admin';
 
 // 과제 검토 (Phase 4.5 — module-lms-5 설계 중 발견한 공백: 원래 콘솔에 이 화면이 없었다).
@@ -17,6 +18,7 @@ export async function approveAssignment(submissionId: string) {
 
   if (error) redirect('/admin/assignments?error=failed');
   if (!data || data.length === 0) redirect('/admin/assignments?error=already-processed');
+  await logAdminAccess(supabase, data[0].user_id, '수정', `과제 승인 ${submissionId}`);
   redirect('/admin/assignments?success=approved');
 }
 
@@ -34,5 +36,6 @@ export async function rejectAssignment(submissionId: string, formData: FormData)
 
   if (error) redirect('/admin/assignments?error=failed');
   if (!data || data.length === 0) redirect('/admin/assignments?error=already-processed');
+  await logAdminAccess(supabase, data[0].user_id, '수정', `과제 반려 ${submissionId}`);
   redirect('/admin/assignments?success=rejected');
 }

@@ -60,6 +60,28 @@ test('승인: pending → approved, approved_at 기록, 반려 사유 삭제', a
   expect(row.rejection_reason).toBeNull();
 });
 
+test('승인하면 접속 기록이 한 줄 남고(대상 회원 포함), 처리하지 못한 승인은 남지 않는다', async () => {
+  const c = await course(1);
+  const [a, b] = [await pending(c), await pending(c)];
+  await result(admin, a);
+  expect(await result(admin, a)).toBe('already_processed');
+  expect(await result(admin, b)).toBe('full');
+  const logs = await q("select l.action, l.detail, l.target_user_id = e.user_id as same from admin_access_logs l join enrollments e on e.id = $1 where l.detail like '%' || $1 or l.detail like '%' || $2", [a, b]);
+  expect(logs).toEqual([{ action: '수정', detail: `수강 신청 승인 ${a}`, same: true }]);
+});
+
+test('접속 기록을 남기지 못하면 승인도 취소된다', async () => {
+  const c = await course(1);
+  const e = await pending(c);
+  await q('alter table admin_access_logs rename to admin_access_logs_off');
+  try {
+    expect((await approve(admin, e)).statusCode).toBe(503);
+  } finally {
+    await q('alter table admin_access_logs_off rename to admin_access_logs');
+  }
+  expect((await status(e)).status).toBe('pending');
+});
+
 test('정원이 승인 건수로 찼으면 full, 상태는 그대로', async () => {
   const c = await course(2);
   const [a, b, d] = [await pending(c), await pending(c), await pending(c)];

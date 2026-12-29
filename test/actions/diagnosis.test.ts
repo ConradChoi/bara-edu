@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-import { deleteMyDiagnosisResult, submitDiagnosis } from '@/app/actions/diagnosis';
+import { claimDiagnosis, deleteMyDiagnosisResult, submitDiagnosis } from '@/app/actions/diagnosis';
 
 beforeEach(() => {
   apiFetch.mockReset();
@@ -97,4 +97,38 @@ test('지우기: 성공·실패·로그인 필요, 문의 함께 지우기 체�
 
   apiFetch.mockResolvedValueOnce(apiErr(500, { code: 'internal' }));
   await expect(deleteMyDiagnosisResult('TOK', new FormData())).rejects.toThrow('REDIRECT:/my?tab=diagnosis&deleteError=1');
+});
+
+const claim = (contact?: string) => {
+  const fd = new FormData();
+  if (contact !== undefined) fd.set('contact', contact);
+  return claimDiagnosis('T', fd).then(() => 'NO_REDIRECT', (e: Error) => e.message);
+};
+
+test('결과 연결: 적은 연락처를 API에 보내고, 결과별로 이동한다. 연락처는 주소에 싣지 않는다', async () => {
+  const cases: [string, string][] = [
+    ['ok', '/selfcheck/result/T'],
+    ['taken', '/selfcheck/result/T'],
+    ['not_found', '/selfcheck/result/T'],
+    ['mismatch', '/selfcheck/result/T?claimError=mismatch'],
+    ['locked', '/selfcheck/result/T?claimError=locked'],
+  ];
+  for (const [result, to] of cases) {
+    apiFetch.mockResolvedValueOnce({ ok: true, data: { data: { result } } });
+    expect(await claim(' 010-1234-5678 '), result).toBe(`REDIRECT:${to}`);
+  }
+  expect(apiFetch.mock.calls[0]).toEqual(['/v1/op/diagnosis.claim', { method: 'POST', session: 'tok', body: { params: { token: 'T', contact: '010-1234-5678' } } }]);
+});
+
+test('결과 연결: 빈 값·너무 긴 값은 API를 부르지 않는다, 세션 만료는 로그인으로, 그 밖은 failed', async () => {
+  expect(await claim()).toBe('REDIRECT:/selfcheck/result/T?claimError=empty');
+  expect(await claim('  ')).toBe('REDIRECT:/selfcheck/result/T?claimError=empty');
+  expect(await claim('a'.repeat(201))).toBe('REDIRECT:/selfcheck/result/T?claimError=mismatch');
+  expect(apiFetch).not.toHaveBeenCalled();
+  apiFetch.mockResolvedValueOnce(apiErr(401, { code: 'unauthenticated' }));
+  expect(await claim('a@b.kr')).toBe('REDIRECT:/sign-in?redirect=%2Fselfcheck%2Fresult%2FT');
+  apiFetch.mockResolvedValueOnce(apiErr(500, { code: 'internal' }));
+  expect(await claim('a@b.kr')).toBe('REDIRECT:/selfcheck/result/T?claimError=failed');
+  apiFetch.mockRejectedValueOnce(new Error('down'));
+  expect(await claim('a@b.kr')).toBe('REDIRECT:/selfcheck/result/T?claimError=failed');
 });

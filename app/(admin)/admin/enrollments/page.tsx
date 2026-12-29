@@ -3,7 +3,7 @@ import { approveEnrollment, rejectEnrollment, unapproveEnrollment } from '@/app/
 import AdminTable from '@/components/admin/AdminTable';
 import StatusBadge from '@/components/admin/StatusBadge';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { getAdminEnrollments } from '@/lib/supabase/admin-queries';
+import { getAdminEnrollments, logAdminListView } from '@/lib/supabase/admin-queries';
 import type { EnrollmentStatus } from '@/lib/types';
 
 export const metadata: Metadata = { title: '신청·입금 관리 | 관리자' };
@@ -50,6 +50,7 @@ export default async function AdminEnrollmentsPage({
   const { status, success, error } = await searchParams;
   const filter = (FILTERS.some((f) => f.key === status) ? status : 'all') as EnrollmentStatus | 'all';
   const enrollments = await getAdminEnrollments({ status: filter });
+  await logAdminListView('수강 신청 목록', enrollments.map((e) => e.userId), { status: filter });
 
   return (
     <div className="flex flex-col gap-4">

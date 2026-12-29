@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/db/server';
-import { deleteMyDiagnosisResultApi, submitDiagnosisApi } from '@/lib/db/diagnosis';
+import { claimDiagnosisApi, deleteMyDiagnosisResultApi, submitDiagnosisApi } from '@/lib/db/diagnosis';
 import { getLegalDocument } from '@/lib/supabase/queries';
 import { DIAGNOSIS_QUESTIONS } from '@/data/diagnosis/questions';
 import { RECENT_SUBMIT_COOKIE } from '@/data/diagnosis/config';
@@ -105,13 +105,16 @@ export async function deleteMyDiagnosisResult(token: string, formData: FormData)
   redirect(`${MY_DIAGNOSIS}&deleteError=1`);
 }
 
-// 결과 화면의 [이 결과를 내 계정에 연결하기]가 부른다(자동으로 연결하지 않는다) — claim_diagnosis() RPC가 "미귀속 결과만
-// 최초 1회" 조건을 원자적으로 처리한다.
-export async function claimDiagnosis(token: string) {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('claim_diagnosis', { p_token: token });
-  if (error) redirect(`/selfcheck/result/${token}?claimDenied=1`);
-  redirect(`/selfcheck/result/${token}`);
+// 결과 화면의 [이 결과를 내 계정에 연결하기]가 부른다(자동으로 연결하지 않는다). 진단할 때 적은 연락처가 맞아야 연결된다.
+// 입력한 연락처는 주소(URL)에 싣지 않는다 — 다시 적게 한다.
+export async function claimDiagnosis(token: string, formData: FormData) {
+  const back = `/selfcheck/result/${token}`;
+  const contact = ((formData.get('contact') as string | null) ?? '').trim();
+  if (!contact || contact.length > 200) redirect(`${back}?claimError=${contact ? 'mismatch' : 'empty'}`);
+  const result = await claimDiagnosisApi(token, contact);
+  if (result === 'unauthenticated') redirect(`/sign-in?redirect=${encodeURIComponent(back)}`);
+  if (result === 'mismatch' || result === 'locked' || result === 'failed') redirect(`${back}?claimError=${result}`);
+  redirect(back); // ok. taken·not_found는 결과 화면이 스스로 알맞은 안내를 보인다
 }
 
 // tier=instructor_candidate일 때만 노출되는 강사과정 관심 문의 폼 제출. tier 재검증은

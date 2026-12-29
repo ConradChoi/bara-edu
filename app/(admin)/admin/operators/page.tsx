@@ -4,7 +4,7 @@ import AdminTable from '@/components/admin/AdminTable';
 import StatusBadge from '@/components/admin/StatusBadge';
 import { adminMfaOverview, type AdminMfaState } from '@/lib/db/mfa';
 import { MFA_COPY } from '@/lib/mfa-copy';
-import { getAdminMembers } from '@/lib/supabase/admin-queries';
+import { getAdminMembers, logAdminListView } from '@/lib/supabase/admin-queries';
 import type { ProfileStatus } from '@/lib/types';
 
 export const metadata: Metadata = { title: '운영자 관리 | 관리자' };
@@ -21,15 +21,17 @@ export default async function AdminOperatorsPage({
   searchParams: Promise<{ q?: string; status?: string }>;
 }) {
   const { q, status } = await searchParams;
+  const filter = status === 'withdrawn' ? 'withdrawn' : status === 'active' ? 'active' : 'all';
   const [operators, mfa] = await Promise.all([
     getAdminMembers({
       q,
-      status: status === 'withdrawn' ? 'withdrawn' : status === 'active' ? 'active' : 'all',
+      status: filter,
       role: 'admin',
     }),
     // "2단계 인증" 열(기획서 3.6). 실패·옛 API면 null — 열을 그리지 않는다(지금 표와 같다).
     adminMfaOverview(),
   ]);
+  await logAdminListView('운영자 목록', operators.map((m) => m.id), { status: filter, searched: Boolean(q?.trim()) });
   const cols = mfa ? 6 : 5;
 
   return (

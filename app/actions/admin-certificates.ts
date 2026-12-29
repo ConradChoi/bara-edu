@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { logAdminAccess } from '@/lib/supabase/admin-queries';
 import { requireAdminClient } from '@/lib/supabase/require-admin';
 
 // F-ADMCE-4: 응시 횟수 소진 학습자에게 재응시 기회를 준다. 기존 응시 기록은 지우지
@@ -21,6 +22,7 @@ export async function resetExamAttempts(userId: string, courseId: string, formDa
     .insert({ user_id: userId, course_id: courseId, reason, reset_by: admin!.id });
 
   if (error) redirect('/admin/certificates?error=failed');
+  await logAdminAccess(supabase, userId, '수정', `시험 응시 횟수 초기화 강좌=${courseId}`);
   redirect('/admin/certificates?success=examReset');
 }
 
@@ -36,17 +38,20 @@ export async function issueCertificate(userId: string, courseId: string) {
     if (error.code === '23505') redirect('/admin/certificates?error=already-issued');
     redirect('/admin/certificates?error=failed');
   }
+  await logAdminAccess(supabase, userId, '수정', `수료증 발급 강좌=${courseId}`);
   redirect('/admin/certificates?success=issued');
 }
 
 export async function reissueCertificate(certificateId: string) {
   const supabase = await requireAdminClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('certificates')
     .update({ issued_at: new Date().toISOString() })
-    .eq('id', certificateId);
+    .eq('id', certificateId)
+    .select();
 
-  if (error) redirect('/admin/certificates?error=failed');
+  if (error || !data || data.length === 0) redirect('/admin/certificates?error=failed');
+  await logAdminAccess(supabase, data[0].user_id, '수정', `수료증 재발급 ${certificateId}`);
   redirect('/admin/certificates?success=reissued');
 }
 
@@ -68,5 +73,6 @@ export async function manualIssueCertificate(formData: FormData) {
     if (error.code === '23505') redirect('/admin/certificates?error=already-issued');
     redirect('/admin/certificates?error=failed');
   }
+  await logAdminAccess(supabase, userId, '수정', `수료증 직접 발급 강좌=${courseId}`);
   redirect('/admin/certificates?success=issued&manual=1');
 }

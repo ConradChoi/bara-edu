@@ -10,6 +10,7 @@ import {
   getCertificatePendingLearners,
   getCourseExamSubmissionHistory,
   getIssuedCertificates,
+  logAdminListView,
 } from '@/lib/supabase/admin-queries';
 
 export const metadata: Metadata = { title: '수료 관리 | 관리자' };
@@ -52,6 +53,11 @@ export default async function AdminCertificatesPage({
     getAdminMembers({ status: 'active' }),
     getAdminCourses(),
   ]);
+  // 발급 대상·응시 이력·발급 목록과 직접 발급 선택 칸(전체 회원 이름·이메일)이 한 화면에 보인다
+  await logAdminListView(
+    '수료 관리(발급 대상·시험 응시 이력·수료증)',
+    [...eligible, ...pending, ...examSubmissions, ...issued].map((r) => r.userId).concat(members.map((m) => m.id)),
+  );
 
   return (
     <div className="flex flex-col gap-6">

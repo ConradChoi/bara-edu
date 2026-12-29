@@ -85,7 +85,7 @@ test('스키마를 두 번 적용해도 성공', async () => {
 const REVOKED: Array<[string, string[]]> = [
   ['public.purge_unverified_signups()', ['public', 'bara_edu_anon', 'bara_edu_authenticated']],
   ['public.purge_old_admin_access_logs()', ['public', 'bara_edu_anon', 'bara_edu_authenticated']],
-  ['public.claim_diagnosis(uuid)', ['public', 'bara_edu_anon']],
+  ['public.claim_diagnosis(uuid)', ['public', 'bara_edu_anon', 'bara_edu_authenticated']],
   ['public.get_diagnosis_detail(uuid)', ['public', 'bara_edu_anon']],
   ['public.purge_unclaimed_diagnosis_pii()', ['public', 'bara_edu_anon', 'bara_edu_authenticated']],
   ['public.purge_old_diagnosis_leads()', ['public', 'bara_edu_anon', 'bara_edu_authenticated']],
@@ -103,7 +103,6 @@ test.each(REVOKED)('%s 실행 권한이 회수된 역할에는 없다', async (f
 test('회수 대상이 아닌 역할은 실행 권한을 유지한다', async () => {
   const q = (role: string, fn: string) =>
     adminPool.query('select has_function_privilege($1, $2, $3) ok', [role, fn, 'execute']).then((r) => r.rows[0].ok);
-  expect(await q('bara_edu_authenticated', 'public.claim_diagnosis(uuid)')).toBe(true);
   expect(await q('bara_edu_authenticated', 'public.get_diagnosis_detail(uuid)')).toBe(true);
   expect(await q('bara_edu_authenticated', 'public.get_my_diagnosis_results()')).toBe(true);
   expect(await q('bara_edu_authenticated', 'public.delete_my_diagnosis_result(uuid, boolean)')).toBe(true);
